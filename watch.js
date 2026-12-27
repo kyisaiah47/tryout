@@ -87,9 +87,9 @@ export function makeWatch({T, s, mesh, group}) {
 
     let last = -Infinity, from = 0, to = 0, start = 0
 
-    function update(t, dt, {lane, look = 0, sure = 0, locked = false, fooled = 0, bots}) {
+    function update(t, dt, {lane, look = 0, sure = 0, locked = false, volley = false, fooled = 0, bots}) {
         const dest = (lane - 1) * 6.6
-        if (t < last || last === -Infinity || t === 0) {
+        if (volley || t < last || last === -Infinity || t === 0) {
             from = to = dest
             start = t
         } else if (dest !== to) {

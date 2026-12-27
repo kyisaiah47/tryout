@@ -1,4 +1,4 @@
-import {bonus, lesson} from './match.js'
+import {bonus, learning} from './match.js'
 import {plain} from './sign.js'
 
 // What the player hears back from the court: one short word, painted where it happened.
@@ -11,6 +11,7 @@ const cheers = {
     'CORE ONLINE': ['Got it!', 'big', 'core'],
     'LATE ENTRY': ['Too slow!', 'bad', 'core'],
     BAITED: ['Missed you!', 'good', 'you'],
+    'EMPTY LANE': ['Fooled!', 'big', 'old'],
     SAVED: ['Saved!', 'good', 'you'],
     'FLANK EVADED': ['Dodged!', 'good', 'you'],
     BLOCKED: ['Safe!', 'good', 'you'],
@@ -24,7 +25,7 @@ const cheers = {
     'CLICK THE ROBOT': ['Missed', '', 'land']
 }
 
-const gadgets = {Shield: 'Shield: stops one hit', Decoy: 'Decoy: fools them', Bounce: 'Spring: beats shields'}
+const gadgets = {Shield: 'Shield: stops one hit', Decoy: 'Decoy: a cardboard you', Bounce: 'Spring: beats shields'}
 
 export function makeHud({sign, words, core, say}) {
     let last = 0, spoken = '', word = '', gear
@@ -39,7 +40,7 @@ export function makeHud({sign, words, core, say}) {
     /** Pops the word at the hit, with the points it earned or cost. */
     function impact(g, landed) {
         // During the lesson only results speak, not every blocked throw.
-        const cheer = lesson(g) && g.event === 'BLOCKED' ? null : cheers[g.event], change = Math.round(g.score - last)
+        const cheer = learning(g) && g.event === 'BLOCKED' ? null : cheers[g.event], change = Math.round(g.score - last)
         last = g.score
         if (!cheer) return
         // Dodging one robot while another hits you is still a hit.
@@ -48,6 +49,8 @@ export function makeHud({sign, words, core, say}) {
         // Near the middle they step aside, so the core stays in view.
         const aside = x => Math.abs(x) < 2.6 ? x + (x < 0 ? -2.3 : 2.3) : x
         const at = place === 'hit' && g.burst ? [aside(g.burst.x), 3.3, g.burst.z + .5]
+            // Over the lane they fired into, so cause and effect are in one place.
+            : place === 'old' && g.volley ? [g.volley.x, 3.4, g.volley.z]
             : place === 'core' ? [core.x - 5.6, 5.4, core.z + 1]
                 : place === 'land' && landed ? [aside(landed.x), 3.3, landed.z + .5] : [g.x, 3.7, g.z]
         words.say(text, change, tone, ...at, g.t)

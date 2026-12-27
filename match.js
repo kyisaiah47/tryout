@@ -60,9 +60,13 @@ export function knock(g, points, core) {
 
 export function track(g, id) {
     g.bait = g.t + 1.15;
+    // A cardboard copy stays behind for as long as it fools them.
+    if (g.gear === 'Decoy') g.decoy = {x: g.x, z: g.z, t: g.t, until: g.bait}
     g.visits[pads[id].lane]++;
     g.spots[id]++
-    if (!g.gear && id >= 3) g.gear = ['Shield', 'Decoy', 'Bounce'][pads[id].lane]
+    // The first lessons are throw, run and the eye. Gadgets wait until those are done,
+    // and until the core is taken and the player has stood up once, so nothing talks over those.
+    if (!g.gear && id >= 3 && !learning(g) && (!g.lesson || g.stage || g.claim && (g.peeked || g.t > 28))) g.gear = ['Shield', 'Decoy', 'Bounce'][pads[id].lane]
 }
 
 import {weights} from './trajectory-weights.js'
@@ -91,10 +95,68 @@ export function learn(g, x, z) {
 /** The first ten seconds of a real visit are a lesson: no flank, no shield and no
  * throws at them. The robots also wait a little longer for someone who has not run yet. */
 export const lesson = g => !!g.lesson && g.stage === 0 && g.t < 10
-const holdFire = g => lesson(g) || !!g.lesson && g.stage === 0 && g.t < 12 && !g.move && !g.visits.some(Boolean)
+/** The opening goes on until the robots have fired into the lane they watched. */
+export const learning = g => !!g.lesson && g.stage === 0 && (lesson(g) || !!g.volley && !g.volley.done)
+const holdFire = g => learning(g) || g.volley && g.t < g.volley.doneAt + 2 || !!g.lesson && g.stage === 0 && g.t < 12 && !g.move && !g.visits.some(Boolean)
+
+// Seconds to read the eye before the first volley, how long the discs fly, and how soon they fire once you slip away.
+export const VOLLEY = {read: 3.4, again: 2.6, fly: .5, slip: .95}
+
+/** Every robot aims at the lane where it expects the player, then all of them fire at once.
+ * Whoever stays is hit. Whoever leaves sees the discs land in an empty lane. */
+export function expect(g, lane) {
+    g.volley = {lane, x: g.x, z: g.z, from: g.t, land: g.t + VOLLEY.read, hits: 0, left: 0, done: ''}
+}
+
+/** Has the player left the lane, or are they on the way out? */
+const away = (g, v) => pads[g.move ? g.move.id : g.pad].lane !== v.lane
+
+function volley(g) {
+    const v = g.volley, t = g.t
+    if (!v || v.done) return
+    if (!away(g, v)) {
+        // They follow a player who only shuffles inside the lane.
+        v.left = 0
+        if (v.land - t > VOLLEY.fly) {
+            v.x = g.x;
+            v.z = g.z
+        }
+    } else if (!v.left) {
+        v.left = t
+        if (v.land - t > VOLLEY.slip) v.land = t + VOLLEY.slip
+    }
+    if (t < v.land) return
+    // Nobody left to throw: wait for the next robot.
+    if (!g.bots.some(b => b.dead <= t)) {
+        v.land = t + VOLLEY.fly + .4;
+        return
+    }
+    v.landed = t
+    if (away(g, v)) {
+        v.done = 'fooled';
+        v.doneAt = t;
+        g.clumsy = t + 4.2;
+        g.score += 100;
+        g.event = 'EMPTY LANE'
+        return
+    }
+    v.hits++
+    g.hurt = t + 1;
+    g.lock = t + .6;
+    g.hold = false;
+    g.downs++
+    g.hitBy = {bot: -1, why: 'eye'}
+    knock(g, 100, 0)
+    g.event = 'TAGGED'
+    // Two hits make the point. Then the game goes on.
+    if (v.hits > 1) {
+        v.done = 'hit';
+        v.doneAt = t
+    } else v.land = t + VOLLEY.again
+}
 
 export function guarded(g, b) {
-    return !lesson(g) && (g.hits > 0 || g.stage > 0) && g.t > 2 && b.kind === 'Shield' && g.gear !== 'Bounce' && Math.abs(g.x - b.x) < 3.6 && g.t % 4 < 3
+    return !learning(g) && (g.hits > 0 || g.stage > 0) && g.t > 2 && b.kind === 'Shield' && g.gear !== 'Bounce' && Math.abs(g.x - b.x) < 3.6 && g.t % 4 < 3
 }
 
 /** What the robots have noticed so far. Shown on the court. It never changes the match itself. */
@@ -153,7 +215,7 @@ export function hit(g, b, a) {
         return
     }
     // In the lesson nobody is slowed, so all of them can visibly turn to the player's lane.
-    if (b.kind === 'Captain' && !lesson(g)) g.clumsy = g.t + 4
+    if (b.kind === 'Captain' && !learning(g)) g.clumsy = g.t + 4
     if (b.kind === 'Spotter') g.expose = 0
     let surprise = g.adapt && g.stage === 2 && pads[a.pad ?? g.pad].lane !== g.watch && (a.pad ?? g.pad) !== g.spot && (a.read ?? g.reads.length) === g.reads.length
     if (surprise) g.surprise++
@@ -230,6 +292,7 @@ export function update(g, dt) {
     let phase = t >= 90 ? 2 : t >= 40 ? 1 : 0
     if (phase !== g.stage) {
         g.stage = phase;
+        g.volley = null;
         g.discs = [];
         wave(g)
         if (phase === 2) predict(g)
@@ -251,6 +314,7 @@ export function update(g, dt) {
         }
     }
     pressure(g, dt)
+    volley(g)
     if (!phase && !g.claim && g.pad >= 9 && g.hits >= 3) {
         g.claim = true;
         g.score += Math.round((40 - t) * 22);
@@ -325,7 +389,7 @@ export function pressure(g, dt) {
         g.lastPad = g.pad;
         g.warning = false
     }
-    g.stationary = lesson(g) ? 0 : g.stationary + dt
+    g.stationary = learning(g) ? 0 : g.stationary + dt
     const deadline = [7.5, 6, 4.8][lane(g)]
     g.warning = g.stationary >= deadline - 1.8
     g.remaining = deadline - g.stationary

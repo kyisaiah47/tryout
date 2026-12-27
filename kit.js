@@ -162,7 +162,7 @@ export function kit({T, mesh, group}) {
 
         function show(kind, {
             guarding = false, charge = 0, t = 0, hp = 4, gaze = 0,
-            dizzy = 0, bat = 0, focus = 0
+            dizzy = 0, bat = 0, focus = 0, volley = false, recoil = 0
         } = {}) {
             base.visible = hp > 0
             if (!base.visible) return
@@ -225,7 +225,16 @@ export function kit({T, mesh, group}) {
                 hand.scale.set(1, 1 + .67 * swing, 1)
                 if (bat) hand.rotation.set(-1.55, -1.12 + 2.47 * T.MathUtils.smoothstep(bat, .08, .74), 0, 'YXZ')
             }
-            ball.visible = charge > 0
+            if (volley) {
+                // Both hands brace the disc at chest height. Pitch the shell
+                // back as it charges and punch forward on release.
+                body.rotation.set(-.25 * wind + .32 * snap - .3 * recoil, 0, 0)
+                head.rotation.x = .12 * wind - .21 * snap
+                hand.scale.setScalar(1)
+                arms[0].rotation.set(-.81 - .31 * snap, .08, -.05, 'YXZ')
+                arms[1].rotation.set(-.81 - .31 * snap, -.08, .05, 'YXZ')
+            }
+            ball.visible = charge > 0 && !volley
             ball.scale.setScalar(.36 + .86 * charge)
             ball.position.y = -1.34 - .52 * ball.scale.x
             arc.visible = bat > 0

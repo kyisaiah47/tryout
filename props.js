@@ -65,7 +65,7 @@ export function makeProps({T, s, mesh, group}) {
             path.push(new T.Vector3(.263 * Math.sin(a), .14 + .8 * i / 48, .263 * Math.cos(a)))
         }
         const coil = new T.CatmullRomCurve3(path)
-        mesh(p, new T.TubeGeometry(coil, 60, .079, 7), navy, 0, 0, 0)
+        mesh(p, new T.TubeGeometry(coil, 60, .079, 7), gold, 0, 0, 0)
         disc(p, .922, .455, .103, navy)
         disc(p, 1.012, .51, .127, gold)
         disc(p, 1.09, .37, .044, cream)
@@ -85,12 +85,107 @@ export function makeProps({T, s, mesh, group}) {
 
     function worn(kind, parent) {
         const item = group(parent)
-        build[kind](item)
-        // Carried on the back like a rucksack, big enough to read from the camera.
-        item.position.set(0, -.12, .5)
-        item.scale.setScalar(.56)
+        item.position.set(0, .58, .403)
+        if (kind === 0) {
+            const badge = cut([[0, .35], [.375, .235], [.34, -.06], [.25, -.235], [0, -.4],
+                [-.25, -.235], [-.34, -.06], [-.375, .235]], .13)
+            mesh(item, badge, navy, 0, 0, 0)
+            mesh(item, badge, cream, 0, 0, .063, false).scale.set(.84, .84, .56)
+            mesh(item, badge, mint, 0, 0, .109, false).scale.set(.65, .65, .41)
+            mesh(item, cut([[0,.17],[.14,.05],[0,-.18],[-.14,.05]], .018), navy, 0, 0, .158, false)
+        } else {
+            const back = cut([[-.3,.31],[.3,.31],[.3,-.31],[-.3,-.31]], .1)
+            mesh(item, back, navy, 0, 0, 0)
+            for (const j of [-1, 1]) {
+                mesh(item, new T.BoxGeometry(.76, .154, .27), navy, 0, j * .286, .072)
+                mesh(item, new T.BoxGeometry(.65, .086, .28), gold, 0, j * .286, .082, false)
+            }
+            const path = []
+            for (let i = 0; i <= 48; i++) {
+                const a = i * Math.PI / 8
+                path.push(new T.Vector3(.24 * Math.sin(a), -.264 + .528 * i / 48, .09 + .09 * Math.cos(a)))
+            }
+            const spring = new T.CatmullRomCurve3(path)
+            mesh(item, new T.TubeGeometry(spring, 64, .048, 8), cream, 0, 0, 0, false)
+        }
         return item
     }
 
-    return {pointer, gadgets, worn}
+    function standee(parent) {
+        const base = group(parent), hinge = group(base)
+        const wood = 0xca8748, paper = 0xeab873
+        const plank = (p, x, y, z, w, h, d, c) => mesh(p, new T.BoxGeometry(w, h, d), c, x, y, z)
+        plank(base, 0, .088, 0, 2.18, .17, .4, wood)
+        for (const j of [-1, 1]) {
+            plank(base, .69 * j, .09, .12, .26, .18, 1.1, paper)
+            plank(base, .69 * j, .18, .46, .095, .02, .095, navy)
+        }
+        hinge.position.y = .17
+        // One die-cut sheet with a kraft border, flat screen print and a fold.
+        const half = [[0,3.42],[.32,3.39],[.59,3.16],[.72,2.91],[.73,2.54],[.56,2.29],
+            [.84,2.16],[1.06,1.53],[.98,1.23],[.73,1.16],[.59,1.28],[.69,.49],
+            [.83,.26],[.8,0],[.16,0],[.11,.77],[0,.87]]
+        const card = cut(half.concat(half.slice(1,-1).reverse().map(([x,y]) => [-x,y])), .112, .011)
+        const {position, uv} = card.attributes
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, .5 + position.getX(i) / 2.2, position.getY(i) / 3.45)
+        const board = mesh(hinge, card, wood, 0, 0, 0)
+        const canvas = document.createElement('canvas')
+        canvas.width = 440
+        canvas.height = 690
+        const ctx = canvas.getContext('2d')
+        ctx.translate(220,690)
+        ctx.scale(2,-2)
+        ctx.fillStyle = '#eab873'
+        ctx.fillRect(-110,0,220,345)
+        ctx.strokeStyle = '#122741'
+        ctx.lineJoin = 'round'
+        ctx.lineWidth = 5
+        function print(path, ink, line = true) {
+            const shape = new Path2D(path)
+            ctx.fillStyle = ink
+            ctx.fill(shape)
+            if (line) ctx.stroke(shape)
+        }
+        const milk = '#fff5db', scarlet = '#e43337'
+        for (const side of [-1,1]) {
+            ctx.save()
+            ctx.scale(side,1)
+            print('M0 126 L46 127 L58 38 L23 38 L8 96 L0 96Z', scarlet)
+            print('M23 47 L59 47 L73 25 L70 9 L24 9Z', milk)
+            print('M44 205 Q70 224 79 189 L94 153 L65 144Z', milk)
+            print('M65 151 L94 160 Q100 128 78 127 L67 133Z', scarlet)
+            ctx.restore()
+        }
+        print('M-39 120 L-57 199 Q-50 229 0 222 Q50 229 57 199 L39 120Z', milk)
+        print('M-61 273 Q-59 333 0 333 Q59 333 61 273 L56 249 L33 224 L-33 224 L-56 249Z', milk)
+        print('M-14 330 L14 330 L14 225 L-14 225Z', scarlet, false)
+        print('M-48 230 L48 230 L53 210 L-49 210Z', scarlet)
+        print('M-32 220 L-18 213 L-41 162 L-68 152Z', scarlet)
+        for (let y = 0; y < 344; y += 3) {
+            ctx.fillStyle = 'rgba(115,55,15,.10)'
+            ctx.fillRect(-110, y, 220, .7)
+        }
+        ctx.fillStyle = 'rgba(105,55,18,.35)'
+        ctx.fillRect(-110,180,220,2)
+        ctx.fillStyle = '#fff5db'
+        ctx.fillRect(-110,182,220,1)
+        const map = new T.CanvasTexture(canvas)
+        map.colorSpace = T.SRGBColorSpace
+        map.anisotropy = 4
+        board.material = [new T.MeshBasicMaterial({map}), board.material]
+        plank(hinge, 0, .34, .1, .19, .7, .12, wood)
+        plank(hinge, 0, .53, .169, .075, .075, .018, navy)
+        return (t, d, calm) => {
+            base.visible = !!d && t >= d.t && t < d.until
+            if (!base.visible) return
+            const age = t - d.t, left = d.until - t
+            const up = calm ? 1 : T.MathUtils.smoothstep(age, 0, .135)
+            const fall = calm ? 0 : T.MathUtils.smoothstep(left, .035, .245)
+            base.position.set(d.x, 0, d.z + .5)
+            base.rotation.y = -.29
+            hinge.rotation.x = calm ? 0 : (1 - up * fall) * Math.PI / 2 + .24 * Math.sin(22 * age) * Math.exp(-3 * age) * fall
+        }
+    }
+
+    return {pointer, gadgets, worn, standee}
 }

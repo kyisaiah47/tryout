@@ -65,6 +65,8 @@ export function take(g) {
         done: g.done,
         won: g.won,
         rewardUntil: g.rewardUntil,
+        volley: g.volley && {...g.volley},
+        decoy: g.decoy && {...g.decoy},
         history: g.history.slice(-30),
         t,
         x,

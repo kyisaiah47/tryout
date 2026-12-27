@@ -91,7 +91,7 @@ export function makeAthlete({T, s, mesh, group}) {
 
     let first = true, run = 0, slide = 0, rise = 0, lean = 0, yaw = 0, win = 0, slump = 0, trail = 0, spin = 0
 
-    function pose({t, dt, peek = 0, moving, sliding, dx = 0, dz = -1, throwAge = 99, hurtAge = 99, won, lost}) {
+    function pose({t, dt, pack, peek = 0, moving, sliding, dx = 0, dz = -1, throwAge = 99, hurtAge = 99, won, lost}) {
         const a = first ? 1 : 1 - exp(-22 * dt)
         const wind = smooth(throwAge / .055) * (1 - smooth((throwAge - .055) / .095))
         const whip = smooth((throwAge - .055) / .105) * (1 - smooth((throwAge - .21) / .29))
@@ -185,7 +185,9 @@ export function makeAthlete({T, s, mesh, group}) {
                 const u = i / steps, phase = 7 * t - 6 * u + k, delay = throwAge - .17 * u
                 const snap = smooth(delay / .085) * (1 - smooth((delay - .1) / .29))
                 const sweep = duck * (1 - u)
-                const x = knot.x + u * (-1.54 - (.22 + .36 * k) * duck - .69 * sweep + .85 * k + 1.23 * trail + .29 * sin(phase * .61) + 1.49 * snap)
+                // When wearing a pack, the scarf streams around the left shoulder.
+                const tuck = pack ? .58 * smooth(u / .32) * (1 - run) : 0
+                const x = knot.x - tuck + u * (-1.54 - (.22 + .36 * k) * duck - .69 * sweep + .85 * k + 1.23 * trail + .29 * sin(phase * .61) + 1.49 * snap)
                 const y = knot.y + u * (-.86 - .34 * k + (.55 + .17 * k) * duck + .34 * sweep + .66 * trail + .48 * slide + .21 * sin(phase) + .56 * snap + .46 * slump)
                 const z = knot.z + u * (1.86 - .31 * k - .99 * duck + .68 * trail + .12 * cos(phase))
                 const w = (.176 - .043 * k) * (1 - .59 * u) * (1 - smooth((u - .87) / .13))

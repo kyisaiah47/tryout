@@ -1,5 +1,5 @@
 import {pads, clamp} from './rules.js'
-import {guarded, habit, lesson} from './match.js'
+import {guarded, habit, learning, expect} from './match.js'
 
 // One instruction at a time. This module decides what the player should read next.
 // It has no DOM, so the tests can replay a whole match and count the changes.
@@ -16,6 +16,7 @@ const ouch = {
     up: 'You stood up too long. <b>Let go to hide</b>',
     run: 'They hit you running. <b>Run after they throw</b>',
     seen: 'The Spotter saw you. <b>Hit it first</b>',
+    eye: 'They knew your lane. <b>Leave it!</b>',
     close: 'The red robot got close. <b>Hit it early</b>',
     throw: 'Hit while throwing. <b>Wait for their shot</b>',
     still: 'You stayed too long. <b>Keep moving</b>'
@@ -54,15 +55,15 @@ function wanted(g, m) {
     }
     if (g.rewardUntil > t) return {id: 'fooled', win: true, text: 'You fooled them! <b>They are dizzy</b>'}
     // What hit you, with the arrow on the robot that did it.
-    if (g.hitBy && t >= g.hitAt && t < g.hitAt + 2.6) return {id: 'ouch-' + g.hitBy.why, text: ouch[g.hitBy.why],
+    if (g.hitBy?.why === 'eye' && g.volley && !g.volley.done) return {id: 'ouch-eye', text: ouch.eye, pad: leave(g, g.volley.lane)}
+    if (g.hitBy && g.hitBy.why !== 'eye' && t >= g.hitAt && t < g.hitAt + 2.6) return {id: 'ouch-' + g.hitBy.why, text: ouch[g.hitBy.why],
         bot: g.hitBy.why === 'seen' ? g.bots.findIndex(b => b.kind === 'Spotter') : g.hitBy.bot, culprit: true}
     if (m.batted > t && pads[g.pad].lane === g.watch) return {id: 'batted', text: 'They knew this lane. <b>Leave the red lane</b>', pad: feint(g)}
     if (m.blocked > t) return {id: 'blocked', text: 'It has a shield. <b>Throw from another side</b>'}
 
     if (g.stage === 0) {
         if (!g.hits && !g.claim) return {id: 'throw', text: '<b>Click the robot</b> to throw', bot: open?.[1]}
-        // One lit circle, and it is always one that carries a gadget.
-        if (!m.moved) return {id: 'dodge', text: '<b>Click the circle</b> to run there', gadget: true, pad: 3 + (g.seed % 2 ? 2 : 0)}
+        if (!m.moved) return {id: 'dodge', text: '<b>Click the circle</b> to run there', pad: 3 + (g.seed % 2 ? 2 : 0)}
         // The eye opens only once this player has a habit, at the moment the robots turn to that lane.
         // At least two robots must be up, so there is someone to see turning.
         const eye = habit(g), here = pads[g.pad].lane
@@ -70,26 +71,30 @@ function wanted(g, m) {
             // Dizzy robots do not look like they expect anything.
             && !(g.clumsy > t + 2)) {
             m.eyed = t;
-            m.eyeLane = here
+            m.eyeLane = here;
+            expect(g, here)
         }
-        if (m.eyed && !m.fled && (here !== m.eyeLane || t > m.eyed + 7)) {
+        // The lesson ends when the robots have fired: into an empty lane, or twice into the player.
+        const shot = g.volley
+        if (m.eyed && !m.fled && shot?.done) {
             m.fled = t;
-            m.slipped = here !== m.eyeLane;
-            m.leftFor = g.pad
+            m.slipped = shot.done === 'fooled';
+            m.leftFor = g.move ? g.move.id : g.pad
         }
         if (m.eyed && !m.fled) return {id: 'eye', text: 'They expect you here. <b>Run to another lane</b>', pad: leave(g, m.eyeLane)}
         // They did it: say what just happened, while the robots still stare at the old lane.
-        if (m.slipped && t < m.fled + 2) return {id: 'slipped', text: 'They watch the old lane. <b>Throw now!</b>', bot: open?.[1]}
+        if (m.slipped && t < m.fled + 2.4) return {id: 'slipped', win: true, text: 'They hit an empty lane. <b>Throw now!</b>', bot: open?.[1]}
         if (g.claim) {
             if (t < (m.claimed ??= t) + 2.5) return {id: 'mine', win: true, text: 'The core is yours!'}
             // The finer skill waits until they can throw, run and take the core.
             if (!g.peeked && t < m.claimed + 14) return g.hold
                 ? {id: 'steady', text: 'Drag onto a robot. <b>Let go to hide</b>', bot: open?.[1]}
                 : {id: 'peek', text: '<b>Hold down on yourself</b> to stand up', self: true}
+            if (!g.gear && t < 37) return {id: 'gadget', text: '<b>Run to a gadget.</b> Each one helps you', gadget: true}
             return {id: 'points', text: 'Keep hitting. <b>Your points grow</b>'}
         }
         // Throw, run and the eye come first. The goal waits until those are learned.
-        if (lesson(g) && !m.fled) return {id: 'throw', text: near.length ? '<b>Click the robot</b> to throw' : 'Nice! <b>More robots are coming</b>', bot: open?.[1]}
+        if (learning(g) && !m.fled) return {id: 'throw', text: near.length ? '<b>Click the robot</b> to throw' : 'Nice! <b>More robots are coming</b>', bot: open?.[1]}
         if (g.hits < 3) return {id: 'hits', text: `<b>Hit ${3 - g.hits} more</b> to open the core`, bot: open?.[1]}
         return {id: 'core', text: '<b>Run to the gold circle</b> to take the core', core: true}
     }
@@ -157,7 +162,7 @@ export function coach(g) {
     if (m.peeking && !g.hold) g.peeked = true
     const next = wanted(g, m)
     // A finished lesson moves on at once. Everything else stays up long enough to read.
-    const rest = m.line?.urgent ? .8 : ['throw', 'dodge', 'eye'].includes(m.line?.id) ? 0 : 2
+    const rest = m.line?.urgent ? .8 : ['throw', 'dodge', 'eye', 'ouch-eye'].includes(m.line?.id) || m.line?.id === 'core' && g.claim ? 0 : 2
     if (!m.line || m.line.id === next.id || next.urgent || g.t - m.since >= rest) {
         if (m.line?.id !== next.id) {
             m.since = g.t;

@@ -4,15 +4,16 @@ import {attacking, coach, watching} from './coach.js'
 import {makeCore} from './core3d.js'
 import {decor} from './court.js'
 import {makeHud} from './hud.js'
-import {init, guarded, habit as noticed} from './match.js'
+import {init, guarded, VOLLEY, habit as noticed} from './match.js'
 import {kit} from './kit.js'
 import {makeProps} from './props.js'
 import {makePennant, makeRoll, makeSign, makeWords} from './sign.js'
+import {makeVolley} from './volley.js'
 import {makeWatch} from './watch.js'
 import * as T from 'three'
 import {settings, pads, start, move, fire, tick, clamp} from './rules'
 
-const $ = x => document.querySelector(x), canvas = $('canvas'), r = new T.WebGLRenderer({canvas, antialias: true}),
+const $ = x => document.querySelector(x), canvas = $('canvas'), r = new T.WebGLRenderer({canvas, antialias: true, stencil: true}),
     s = new T.Scene(), c = new T.PerspectiveCamera(48, 16 / 9, .1, 160)
 r.setSize(1600, 900, false);
 r.shadowMap.enabled = true;
@@ -118,9 +119,61 @@ function aimBeam(m, b) {
 const sign = makeSign({T, group, mesh, soft}), words = makeWords({T, s})
 const pennant = makePennant({T, group, mesh}), props = makeProps({T, s, mesh, group})
 const watch = makeWatch({T, s, mesh, soft, group, oval, ring})
-const worn = [0, 1, 2].map(kind => props.worn(kind, hero.jacket))
+const effects = group()
+const volley = makeVolley({T, s: effects, mesh, group, oval, ring})
+const standee = props.standee(effects)
+const shieldPack = props.worn(0, hero.jacket), bouncePack = props.worn(2, hero.jacket)
+
+// Reserve the player's silhouette even when running away from a cut-out.
+// A second bit keeps a tumbling robot behind the core and its teammates.
+function protect(m, bit) {
+    const mat = m.material
+    mat.stencilWrite = true
+    mat.stencilWriteMask = mat.stencilRef = bit
+    mat.stencilFunc = T.AlwaysStencilFunc
+    mat.stencilZPass = T.ReplaceStencilOp
+}
+function mask(mat, bits) {
+    mat.stencilWrite = true
+    mat.stencilWriteMask = mat.stencilRef = 0
+    mat.stencilFuncMask = bits
+    mat.stencilFunc = T.EqualStencilFunc
+}
+function behind(m, bits) {
+    if (Array.isArray(m.material)) {
+        for (const mat of m.material) mask(mat, bits)
+    } else mask(m.material, bits)
+    m.renderOrder = 7
+}
+effects.traverse(m => { if (m.isMesh) behind(m, 1) })
+core?.ball.traverse(m => { if (m.isMesh && !m.material.transparent) protect(m, 2) })
+const shellColors = {Spotter: 0xff8524, Captain: 0x944ae0, Shield: 0x4288ff}
+const knocked = {t: 0, hp: 9}
+const crews = bots.map(a => {
+    a.userData.tumbling = false
+    const parts = []
+    a.traverse(m => {
+        if (!m.isMesh || m.material.transparent) return
+        protect(m, 2)
+        parts.push(m)
+    })
+    return parts
+})
+
+function tumbling(i, on) {
+    const a = bots[i]
+    if (a.userData.tumbling === on) return
+    a.userData.tumbling = on
+    for (const m of crews[i]) {
+        if (on) behind(m, 3)
+        else {
+            protect(m, 2)
+            m.renderOrder = 0
+        }
+    }
+}
 // Drawn after the called circle, so a circle behind the player stays behind.
-hero.root.traverse(m => { if (m.isMesh && !m.material.transparent) m.renderOrder = 6 })
+hero.root.traverse(m => { if (m.isMesh && !m.material.transparent) { protect(m, 1); m.renderOrder = 6 } })
 let fontsReady = 0, showing = ''
 const hud = makeHud({sign, words, core: coreAt, say: $('#line')})
 document.fonts?.load('400 40px Lilita').then(() => {
@@ -137,16 +190,23 @@ Object.assign(shaft.material, {transparent: true, depthWrite: false, side: T.Dou
     shaft.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), from.sub(to).normalize())
     shaft.visible = false
 }
-const GEAR = ['Shield', 'Decoy', 'Bounce'], CAMERA = {y: 7.4, z: 14.4, look: 2.7}
+const CAMERA = {y: 7.4, z: 14.4, look: 2.7}
 let landed = null, ended = 0
+/** Is this cover on the line the player is running along? Its solid part stands .7 behind its circle. */
+function crossed(p, i) {
+    if (!g.move) return false
+    const to = pads[g.move.id], x = to.x - g.x, z = to.z - g.z, len = x * x + z * z || 1
+    const f = clamp(((p.x - g.x) * x + (p.z - .7 - g.z) * z) / len, 0, 1)
+    return i !== g.move.id && Math.abs(g.x + x * f - p.x) < 1.75 && Math.abs(g.z + z * f - p.z + .7) < 1.05
+}
 /** What the robots show they know. In a real first round that starts with the lesson about the eye. */
 const habit = g => {
     const seen = noticed(g)
-    if (!live || idle || g.stage) return seen
-    const eyed = g.coach?.eyed
-    if (!eyed) return {...seen, sure: 0}
+    if ((!live && !board) || idle || g.stage) return seen
+    const v = g.volley
+    if (!v) return board ? seen : {...seen, sure: 0}
     // The eye and every robot turn at the same moment, and stay on that lane while the sign explains it.
-    return g.coach.fled ? seen : {lane: g.coach.eyeLane, sure: T.MathUtils.smoothstep(g.t - eyed, 0, .35)}
+    return v.done && g.t > v.doneAt + 2.4 ? seen : {lane: v.lane, sure: T.MathUtils.smoothstep(g.t - v.from, 0, .35)}
 }
 document.body.classList.toggle('free', practice)
 for (let [key, min, max, step] of [['throwSpeed', 20, 90, 1], ['sprint', 7, 25, 1], ['slide', .08, .42, .01], ['peek', .05, .4, .01]]) {
@@ -455,11 +515,13 @@ function guide(t, dt) {
         props.pointer.rotation.z = line.id === 'goal' ? Math.PI / 2 : 0
     }
     props.gadgets.forEach((m, i) => {
-        m.visible = show && !!line.gadget && line.pad === i + 3
+        m.visible = show && !!line.gadget
         m.position.set(pads[i + 3].x, 1.75, pads[i + 3].z - .7);
         m.spin(t)
     })
-    worn.forEach((m, i) => m.visible = g.gear === GEAR[i] && !idle)
+    shieldPack.visible = !idle && g.gear === 'Shield'
+    bouncePack.visible = !idle && g.gear === 'Bounce'
+    standee(t, g.decoy, calm)
 
     if (show) hud.pickup(g)
     // White is you, teal is what to click next, gold takes the core, red is danger. At most two show at once.
@@ -483,14 +545,15 @@ function guide(t, dt) {
 
     shaft.visible = show && line.id === 'core'
     if (shaft.visible) shaft.material.opacity = calm ? .34 : .3 + .08 * Math.sin(t * 6)
-    const seen = habit(g), left = (g.rewardUntil || 0) - t
+    const seen = habit(g), watchingVolley = g.volley && (!g.volley.done || t < g.volley.doneAt + 2.4), left = (g.rewardUntil || 0) - t
     watch.update(t, dt, {
-        look: g.x,
+        look: watchingVolley ? g.volley.x : g.x,
+        volley: watchingVolley,
         lane: seen.lane,
         sure: g.done ? 0 : seen.sure,
-        locked: (g.stage === 2 || line.id === 'eye' || line.id === 'slipped') && !g.done,
+        locked: (g.stage === 2 || watchingVolley) && !g.done,
         fooled: left > 0 && left <= 1.5 ? 1 - left / 1.5 : 0,
-        bots: g.bots.map(b => ({x: b.x, z: b.z, up: b.dead <= t && !g.done}))
+        bots: g.bots.map(b => ({x: b.x, z: b.z, up: !watchingVolley && b.dead <= t && !g.done}))
     })
     core.update(t, dt, {
         state: g.stage && g.core <= 0 ? 'lost' : g.claim ? 'held' : g.hits >= 3 ? 'open' : 'locked',
@@ -536,7 +599,7 @@ function draw(ms) {
     for (const d of g.discs) thrownAt = Math.max(thrownAt, d.t)
     const to = g.move && pads[g.move.id]
     hero.pose({
-        t, dt, peek: g.peek, moving: !!g.move, sliding: !!g.slide,
+        t, dt, pack: g.gear === 'Shield' || g.gear === 'Bounce', peek: g.peek, moving: !!g.move, sliding: !!g.slide,
         dx: to ? to.x - g.move.x : 0, dz: to ? to.z - g.move.z : -1,
         throwAge: g.done ? 99 : t - thrownAt, hurtAge: g.hitAt && t >= g.hitAt ? t - g.hitAt : 99,
         won: !!g.done && !!g.won, lost: !!g.done && !g.won
@@ -561,10 +624,13 @@ function draw(ms) {
         let f = clamp(g.remaining / .66, 0, 1)
         incoming[4].position.set(g.x + (x - g.x) * f, 1 + 2 * f, g.z + (z - g.z) * f)
     }
+    const v = g.volley, volleyPose = volley.update(t, g, calm)
+    const seen = habit(g)
     bots.forEach((a, i) => {
-        let b = g.bots[i];
+        const b = g.bots[i], shot = volleyPose?.shots[i]
+        const aiming = !!shot?.active, recoil = aiming ? volleyPose.recoil : 0
         a.visible = !!b && b.dead <= t;
-        beam[i].visible = !!b && a.visible && b.next - t < .65 && !g.done
+        beam[i].visible = !aiming && !!b && a.visible && b.next - t < .65 && !g.done
         if (beam[i].visible) aimBeam(beam[i], b)
         incoming[i].visible = beam[i].visible
         if (beam[i].visible) {
@@ -572,32 +638,47 @@ function draw(ms) {
             incoming[i].position.set(g.x + (b.x - g.x) * f, 1 + f + .72 * Math.sin(f * Math.PI), g.z + (b.z - g.z) * f)
         }
         a.scale.setScalar(1.2)
-        a.rotation.y = 0
+        a.rotation.set(0, 0, 0)
+        if (b) a.children[0].material.color.setHex(shellColors[b.kind] || red)
         if (!a.visible) {
-            if (b && t - b.impact < .34 && !g.done) {
-                let f = (t - b.impact) / .44;
-                a.visible = true;
-                a.rotation.y = f * 6;
-                a.rotation.z = f * 4;
-                a.scale.setScalar(1.2 * (1 - f));
-                a.position.set(b.x, 2 * Math.sin(f * Math.PI), b.z - 3 * f)
-            }
+            const f = (t - b?.impact) / .47
+            if (!(f >= 0 && f < 1) || g.done) return
+            tumbling(i, true)
+            a.visible = true
+            knocked.t = b.impact
+            knocked.hp = g.stage === 2 ? Math.max(1, b.hp) : 9
+            dressed[i].show(b.kind, knocked)
+            // Pivot about the shell, not the hover jet. Clear the wall at z=-14
+            // before gravity takes the whole robot below the parapet.
+            const h = 1.85, spin = calm ? 0 : -6.6 * f
+            const depth = b.z - (b.z + 17.6) * (1 - (1 - f) ** 2)
+            const arc = 4 * f * (1 - f)
+            const outer = Math.abs(b.x) > 4
+            const height = h + .22 + (outer ? 1.73 : .93) * arc - 34 * Math.max(0, f - .54) ** 2
+            const drift = outer ? -Math.sign(b.x) * Math.min(1.1, Math.abs(b.x) - 4) * arc : 0
+            a.rotation.x = spin
+            a.position.set(b.x + drift, height - h * Math.cos(spin), depth - h * Math.sin(spin))
             return
         }
-        a.children[0].material.color.setHex(({Spotter: 0xff8524, Captain: 0x944ae0, Shield: 0x4288ff})[b.kind] || red)
-        a.rotation.z = Math.sin(4 * t + i) * .09
-        a.position.set(b.x, .22 + .1 * Math.sin(t * 5 + i), b.z);
+        tumbling(i, false)
+        const yaw = aiming ? shot.yaw : 0
+        a.rotation.z = aiming ? 0 : Math.sin(4 * t + i) * .09
+        a.rotation.y = yaw
+        a.position.set((aiming ? shot.x : b.x) - .55 * recoil * Math.sin(yaw), aiming ? (b.kind === 'Rusher' ? .45 : .04) : .22 + .1 * Math.sin(t * 5 + i),
+            b.z - .55 * recoil * Math.cos(yaw))
         const attack = !g.done && attacking(g, b)
-        const seen = habit(g), hop = b.batted ? (t - b.batted) / .55 : 1
+        const hop = b.batted ? (t - b.batted) / .55 : 1
         dressed[i].show(b.kind, {
-            t, guarding: !practice && guarded(g, b), charge: attack ? clamp(1 - (b.next - t) / .65, 0, 1) : 0,
+            t, guarding: !practice && guarded(g, b), volley: aiming, recoil, charge: aiming ? volleyPose.charge : attack ? clamp(1 - (b.next - t) / .65, 0, 1) : 0,
             hp: g.stage === 2 ? b.hp : 9,
             // Their eyes sit on the lane they expect, and turn to the player only to throw.
-            gaze: attack ? Math.atan2(g.x - b.x, g.z - b.z) : Math.atan2((seen.lane - 1) * 6.6 * seen.sure + g.x * (1 - seen.sure) - b.x, 1 - b.z),
+            gaze: aiming ? 0 : attack ? Math.atan2(g.x - b.x, g.z - b.z) : Math.atan2((seen.lane - 1) * 6.6 * seen.sure + g.x * (1 - seen.sure) - b.x, 1 - b.z),
             focus: g.done ? 0 : seen.sure, bat: hop >= 0 && hop < 1 ? 1 - hop : 0,
-            dizzy: g.done && g.won ? 1 : g.coach?.line?.id === 'eye' ? 0 : clamp(((g.clumsy || 0) - t - 2.2) / .4, 0, 1)
+            dizzy: g.done && g.won ? 1 : g.volley && !g.volley.done ? 0 : clamp(((g.clumsy || 0) - t - 2.2) / .4, 0, 1)
         })
     })
+    // guide() uses up the event, so the sound of a hit is decided first.
+    if (['TAGGED', 'FLANKED'].includes(g.event) && ctx?.state === 'running' && !idle) tone(ctx, 180, 70, .21)
     if (!practice) guide(t, dt)
     else {
         sign.paint({title: true, text: 'Practice court. <b>Throw at anything</b>', turn: fontsReady})
@@ -620,11 +701,18 @@ function draw(ms) {
         boom.rotation.x = 0;
         boom.scale.setScalar(.35 + 5 * (t - a.t))
     }
-    if (g.event && ctx?.state === "running" && !idle && ["TAGGED", "FLANKED"].includes(g.event)) tone(ctx, 180, 70, .21)
+    // Hold foreground cover down until the old position is clear again.
+    const decoy = g.decoy, showCardboard = decoy && t >= decoy.t && t < decoy.until
+    const showTarget = v && (!v.done || v.done === 'fooled' && t < v.doneAt + .94)
     covers.forEach((ring, i) => {
         // Whatever stands between the camera and the player sinks into the roof.
-        const p = pads[i], low = p.z > g.z + .55 && (ended > .02 || Math.abs(p.x - g.x) < 2.3 && p.z - g.z < 5.5)
-        ring.parent.scale.y = T.MathUtils.damp(ring.parent.scale.y, low ? .16 : 1, calm ? 60 : 11, dt)
+        const p = pads[i]
+        const foreground = showTarget && p.z > v.z + .55 && p.z < v.z + 5.5 && Math.abs(p.x - v.x) < 2.6
+            || showCardboard && p.z > decoy.z + .55 && p.z < decoy.z + 5.5 && Math.abs(p.x - decoy.x) < 2.6
+        const low = p.z > g.z + .55 && (ended > .02 || Math.abs(p.x - g.x) < 2.3 && p.z - g.z < 5.5)
+            // Cover in the way of a run ducks too, so nobody runs through a solid box.
+            || crossed(p, i)
+        ring.parent.scale.y = T.MathUtils.damp(ring.parent.scale.y, foreground ? .008 : low ? .16 : 1, calm ? 60 : 11, dt)
     })
     pennant.root.visible = ended > .02
     // The sign moves into the open sky beside the result, the same size from every cover.
@@ -644,6 +732,10 @@ function draw(ms) {
         }
         if (g.warning && !g.warned) tone(ctx, 370, 680, .22)
         g.warned = g.warning
+        // The whole team fires at once.
+        const shot = g.volley && !g.volley.done && g.volley.land - t < VOLLEY.fly && g.volley.land
+        if (shot && shot !== g.fired) tone(ctx, 620, 95, .3)
+        g.fired = shot || g.fired
         for (const b of g.bots) if (b.dead <= t && b.next - t < .65 && b.called !== b.next) {
             tone(ctx, 480, 145, .19);
             b.called = b.next
@@ -658,6 +750,9 @@ requestAnimationFrame(draw)
 /** Where things are on screen, 0 to 1, for the scripted player. */
 window.readScene = () => ({
     t: g.t,
+    volley: g.volley,
+    decoy: g.decoy,
+    gear: g.gear,
     pad: g.pad,
     stage: g.stage,
     hold: !!g.hold,
@@ -675,6 +770,7 @@ window.readScene = () => ({
     line: g.coach?.line?.id,
     target: g.coach?.line?.pad ?? -1,
     bots: g.bots.map(b => ({
+        impact: b.impact,
         up: b.dead <= g.t,
         kind: b.kind,
         guarded: guarded(g, b),
