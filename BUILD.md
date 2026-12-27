@@ -136,3 +136,22 @@ The closest moment in round 3 is a hair under one width and too short to show in
 These seeds were used for tuning. On 90 fresh seeds: flank 65, stay left with learning off 57, answer each read 56, entry 55, precision 42, trick by the clock 24, stay left 8. The aim errors are invented, so none of this predicts how often visitors win. The harsher `node visitors.js` test still lost every lane match with or without learning and shows nothing about it.
 
 **Checks.** 27 automated checks pass. New ones cover the order of the lessons, the eye opening inside nine seconds in at least 27 of 30 seeds, and robot spacing. Thirty clean resets passed, the slowest in 40.6 ms. A full scripted match with all outside requests blocked is in [offline-booth.txt](evidence/offline-booth.txt). The 15-minute browser run was made with the build before this one and was not repeated.
+
+## Junie's fixes, Dec 27
+
+Junie (free Junie Lite model) hunted for faults while all 31 checks passed. It found four, and three are fixed: a gadget now comes on arrival, the sign teaches gadgets in round 2 if the core was taken late, and a disc in the air survives a round change. Equal scores keep their order on purpose. The first version of the third fix ignored clicks while a round waited, so it went back and was corrected.
+
+33 automated checks pass. `node proof.js` on the final code, slower and less exact scripted aim:
+
+| Script | Wins of 30 |
+|---|---:|
+| Flank | 22 |
+| Entry | 20 |
+| Answer each read | 19 |
+| Stay left, learning off | 18 |
+| Precision | 12 |
+| Set a habit, then break it by the clock | 7 |
+| Stay left | 2 |
+| Switch once | 1 |
+
+The 90 fresh seeds and the 15-minute browser run were not repeated on this code.

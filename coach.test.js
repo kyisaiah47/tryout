@@ -142,3 +142,27 @@ test('every hit is explained', () => {
     for (let seed = 1; seed <= 30; seed++) for (const l of match(seed).lines) if (l.id.startsWith('ouch')) seen.add(l.text)
     assert.ok(seen.size >= 2, [...seen].join())
 })
+
+test('round two repeats the gadget instruction until 53 unless danger is urgent', () => {
+    const g = start();
+    init(g, 1)
+    g.stage = 1;
+    g.claim = true;
+    g.claimAt = 40;
+    g.t = 43.4
+    assert.equal(coach(g).id, 'hold')
+    g.t = 45.6
+    let line = coach(g)
+    assert.equal(line.id, 'gadget')
+    assert.equal(line.text, '<b>Run to a gadget.</b> Each one helps you')
+    g.warning = true;
+    g.t = 45.7
+    line = coach(g)
+    assert.equal(line.id, 'move')
+    assert.equal(line.urgent, true)
+    g.warning = false;
+    g.t = 52
+    assert.equal(coach(g).id, 'gadget')
+    g.t = 55.1
+    assert.notEqual(coach(g).id, 'gadget')
+})

@@ -1,4 +1,4 @@
-import {track, learn, hit, update, pressure} from './match.js'
+import {track, learn, hit, update, pressure, learning, EYE_LESSON} from './match.js'
 
 export const settings = {throwSpeed: 54, sprint: 17, slide: 0.23, peek: 0.12}
 // Throws on the run need to be closer. A steady throw forgives more.
@@ -66,7 +66,12 @@ export function tick(g, dt) {
         if (f >= 1) {
             g.pad = m.id;
             g.move = null;
-            g.slide = false
+            g.slide = false;
+            // The first lessons are throw, run and the eye. Gadgets wait until those are done, the core is taken
+            // and the sign has said what the golden eye does, so nothing talks over those.
+            if (g.bots[0].kind && !g.gear && m.id >= 3 && !learning(g) && (!g.lesson || g.stage || g.claim && g.t > g.claimAt + EYE_LESSON)) {
+                g.gear = ['Shield', 'Decoy', 'Bounce'][p.lane]
+            }
         }
     }
     g.peek = clamp(g.peek + (g.hold ? dt : -dt) / settings.peek, 0, 1)

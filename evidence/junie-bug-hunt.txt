@@ -1,0 +1,50 @@
+     Ran 5 commands ▸
+
+     The missing gadget lesson, premature gadget pickup, and tied-score omission are reproducible; the full test suite is green despite them. I’m checking the phase-boundary
+     shot loss and replaying the lesson case through the real round-update path so the final report only includes confirmed player-visible cases.
+
+     Failed to run node --input-type=module -e 'import {writeFileSync} from "node:fs"; writeFileSync("/tmp/tryout-round-boundary-shot.mjs", String.raw`import assert from "… ▸
+
+     The shot-loss bug is confirmed, but the live lesson replay did not show the specific transition line I expected. I’m examining the actual coach() output over that interval
+     to distinguish intended message hold time from a genuinely missing gadget prompt.
+
+     Failed to run node --input-type=module -e 'import {readFileSync, writeFileSync} from "node:fs"; const p = "/tmp/tryout-gadget-lesson-live.mjs"; const s = readFileSync… ▸
+
+     The actual sign sequence includes urgent movement and hit messages, then robot tips and points, but never a gadget instruction. I’m removing the mistaken expectation that
+     it must say hold, checking the final repro outputs and ensuring the project itself remains untouched.
+
+     Ran 3 commands ▸
+
+
+   ✓ TASK RESULT  in 6:36 · Dec 27 02:53
+     ───────────
+
+     Bug hunt complete: four player-visible defects were reproduced; no project source files were changed.
+
+     Changes
+     • Premature gadget pickup — rules.js:33–34, match.js:64–73: Moving toward pad 3 grants Shield immediately; when a robot interrupts the run, the player remains at pad 1
+     with the gadget. Reproduced in /tmp/tryout-gadget-interrupted.mjs. Defer track() side effects and gadget grants until arrival, or undo them when the run is interrupted.
+     • Gadget instruction missed — coach.js:87–92, 99–100: Reproduced a core claim at 32 seconds: the eye lesson lasts past the t < 37 gadget-prompt cutoff, then stage 1 offers
+     no gadget prompt. The sign never tells the player to find one. Reproduced through real phase updates in /tmp/tryout-gadget-lesson-live.mjs. Extend the prompt into stage 1
+     when the eye lesson ends late.
+     • Shot discarded at round boundary — match.js:296–300: A throw at 39.9 seconds with flight time over 0.1 seconds is erased by the stage transition before hit resolution;
+     the disc vanishes and the shot earns no hit. Reproduced in /tmp/tryout-round-boundary-shot.mjs. Resolve pending discs before replacing the wave, or delay the transition
+     until they land.
+     • Tied score omitted — booth.js:22–26: With ten existing 100-point rows, a new 100-point row sorts after them and is removed by slice(0, 10), so the player’s tied score is
+     absent from the list. Reproduced in /tmp/tryout-score-tie.mjs. Define an explicit tie policy, such as prioritizing the newest row at the cutoff.
+
+     Verification
+     • All four reproductions passed; npm test passed all 31 tests.
+     • Temporary /tmp scripts were removed after running; no project files were edited.
+
+     Notes
+     • Dropped the expectation that the sign must show the hold line at the stage transition; urgent movement and hit-reaction messages correctly preempt it. The final status
+     showed ?? .junie/, which I left untouched.
+
+
+
+      >   Fix the four confirmed bugs
+
+
+     ~ tryout (main)   ⚑ Brave auto option + b   ⌘ Junie Lite JetBrains AI   8% context used
+

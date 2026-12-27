@@ -67,9 +67,6 @@ export function track(g, id) {
     if (g.gear === 'Decoy') g.decoy = {x: g.x, z: g.z, t: g.t, until: g.bait}
     g.visits[pads[id].lane]++;
     g.spots[id]++
-    // The first lessons are throw, run and the eye. Gadgets wait until those are done, the core is taken
-    // and the sign has said what the golden eye does, so nothing talks over those.
-    if (!g.gear && id >= 3 && !learning(g) && (!g.lesson || g.stage || g.claim && g.t > g.claimAt + EYE_LESSON)) g.gear = ['Shield', 'Decoy', 'Bounce'][pads[id].lane]
 }
 
 import {weights} from './trajectory-weights.js'
@@ -292,11 +289,13 @@ export function update(g, dt) {
         g.done = true;
         return
     }
-    let phase = t >= 90 ? 2 : t >= 40 ? 1 : 0
-    if (phase !== g.stage) {
-        g.stage = phase;
+    let phase = g.stage
+    while (phase < 2) {
+        const deadline = phase === 0 ? 40 : 90
+        if (t < deadline || g.discs.some(a => a.t < deadline)) break
+        phase++
+        g.stage = phase
         g.volley = null;
-        g.discs = [];
         wave(g)
         if (phase === 2) predict(g)
         if (phase === 1 && !g.claim) {
@@ -319,7 +318,7 @@ export function update(g, dt) {
     }
     pressure(g, dt)
     volley(g)
-    if (!phase && !g.claim && g.pad >= 9 && g.hits >= 3) {
+    if (!phase && t < 40 && !g.claim && g.pad >= 9 && g.hits >= 3) {
         g.claim = true;
         g.claimAt = g.t;
         g.score += Math.round((40 - t) * 22);

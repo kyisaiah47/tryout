@@ -1,0 +1,50 @@
+     report in two or three sentences why the first version was wrong.
+
+     Setup 4 MCPs, explored 3 files, ran 1 command ▸
+
+     I’ve confirmed the wave-wait check is based on each disc’s throw time, which is exactly what keeps late shots from extending the old round. I’m updating the round-change
+     regression test for both deadlines now, then I’ll run it against the current code to verify it catches the rejected click.
+
+     Edited 1 file, 1 command failed ▸
+
+     The failure confirms the dead-click defect is solely the deadline condition in fire(). I’m removing that condition and restoring the original gadget-lesson explanation
+     immediately above the arrival-time award in rules.js, without altering the wave-wait logic.
+
+     Edited 1 file, 1 command failed ▸
+
+     The new behavior is now exercised through both sides of the transition: the late click increments the shot count, survives the wave change, and resolves in the next wave.
+     I’m updating the final hit-count assertion to reflect both successful shots, then I’ll run the regression, full test suite, and proof simulations.
+
+     Edited 2 files, ran 1 command, 1 command failed ▸
+
+     The regression confirms the repaired click behavior and preserves the scheduled transition semantics. I’m running the project-required npm test and node proof.js checks
+     now to validate the full suite and the scripted match simulations.
+
+     Ran 3 commands ▸
+                                                                                                                                                                                —
+                                                                                                                                                                                —
+   ✓ TASK RESULT  in 2:17 · Dec 27 03:01                                                                                                                                        —
+     ───────────
+
+     The first version rejected clicks after a scheduled round deadline while waiting for earlier discs, so those clicks were dead. That guard was unnecessary: the transition
+     already waits only for discs thrown before the deadline, allowing later throws to carry into the new round without delaying it.
+
+     Changes
+     • Removed the deadline rejection from fire() and restored the gadget-lesson comment beside the arrival-time award in rules.js.
+     • Updated test.js to cover late throws across both round changes, including shot count, transition timing, and continued flight after the change.
+
+     Verification
+     • npm test — all 33 tests passed; node proof.js completed successfully.
+     • git diff --check passed.
+
+     FILES
+     Updated test.js +8 -4
+     Updated rules.js +3 -1
+
+
+
+      >   Type your prompt...
+
+
+     ~ tryout (main)   ⚑ Brave auto option + b   ⌘ Junie Lite JetBrains AI   4% context used
+

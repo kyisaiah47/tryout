@@ -1,0 +1,50 @@
+
+      Junie   v.26.12.2  ~/OpenBot/Shared/hackathons/cloud9-mini-game/tryout
+
+     ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+     Select model                                                                                                                                 Install Local Model  ctrl + l
+     Current model: Junie Lite JetBrains AI
+
+     Defaults   JetBrains AI
+
+   >   Start typing to search for models
+
+     Name                Input    Output              Effort
+     ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   → Junie Lite  Free    $0.00    $0.00 per Mtok    ‹ High ›
+
+
+     tab / shift+tab to switch tabs
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

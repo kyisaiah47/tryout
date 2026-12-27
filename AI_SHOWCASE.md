@@ -29,17 +29,36 @@ So I opened the project in WebStorm's window and ran the *Robot spacing* configu
 
 The positions were worked out in the middle of a long `update` function. WebStorm's Extract Method pulled those lines into their own function, now called `formation` in [match.js](match.js). [Screenshot of the refactoring](evidence/webstorm-extract-method.png). With the code in one place, each robot got its own post and a sway that cannot reach its neighbour. The overlap went to 0.0% in all three rounds, and [spacing.test.js](spacing.test.js) keeps it there.
 
-* **Test runner.** The coach tests ran in WebStorm's test window during the work: [8 of 8 passed](evidence/webstorm-tests.png). After the last change the shared *Tests* configuration ran everything inside WebStorm: [27 passed, 0 failed](evidence/webstorm-all-tests.png).
+* **Test runner.** The coach tests ran in WebStorm's test window during the work: [8 of 8 passed](evidence/webstorm-tests.png). After the last change the shared *Tests* configuration ran everything inside WebStorm: [33 passed, 0 failed](evidence/webstorm-all-tests.png).
 * **Inspection.** WebStorm's inspection listed 76 findings. It found five copies of the same lettering code in [sign.js](sign.js), which are now two small functions, plus seven unused names. After the fixes 61 remain, most of them spelling style and browser names. [Before and after](evidence/webstorm-inspection.txt).
-* **Run configurations.** Build, Tests, Robot spacing and Balance proof are in [.idea](.idea/runConfigurations), so anyone who opens the project gets them. They were written as files, not in WebStorm's dialog.
+* **Run configurations.** Build, Tests, Rules test, Robot spacing and Balance proof are in [.idea](.idea/runConfigurations), so anyone who opens the project gets them. They were written as files, not in WebStorm's dialog.
 
-What did not work: a breakpoint with a condition made the match so slow that I stopped that run. WebStorm offered no profiling for this setup, so the CPU samples come from Node. Junie has not been used.
+What did not work: a breakpoint with a condition made the match so slow that I stopped that run. WebStorm offered no profiling for this setup, so the CPU samples come from Node. 
+
+## What Junie found that 31 green tests did not
+
+Junie, JetBrains' coding agent, joined late, when all 31 tests passed and we thought the rules were done. It ran in the terminal on the free Junie Lite model ([price shown: $0.00](evidence/junie-lite.txt)). [.junie/AGENTS.md](.junie/AGENTS.md) told it how the game works and one rule that mattered: never change scores or timings to make a test pass, report it instead.
+
+The first job was only to hunt for bugs and prove each one with a small script. After 6 minutes 36 seconds it had four, all real ([its report](evidence/junie-bug-hunt.txt)):
+
+1. **A gadget for nothing.** Start running to a gadget and you had it at once. Get knocked back on the way and you kept it.
+2. **A lesson that never came.** Take the core late, and the sign never told you gadgets exist.
+3. **A throw that vanished.** A disc still in the air when a round changed was deleted. A good throw simply did not count.
+4. **A tie off the board.** With ten equal scores on the list, an eleventh equal score is left out.
+
+We asked it to fix the first three and add tests. The fourth stays on purpose: whoever reached a score first keeps the place.
+
+**What Junie got wrong.** Its first fix for the vanishing throw made the round wait for the disc, and ignored every click during that wait. For up to half a second the mouse was dead, in a game with one button. All tests passed. Claude caught it reading the change and sent it back with the reason. Junie agreed, removed the block in 2 minutes 17 seconds and [added a test for that click](evidence/junie-fixes.txt). It had also dropped a comment that explained why gadgets wait, and put it back. In the bug hunt it first expected the wrong line on the sign, checked, and corrected itself. Its small proof scripts were deleted after the run, so the lasting proof is the three new tests.
+
+**Checked in WebStorm.** A breakpoint on the line that gives the gadget stopped with the run finished and no gadget yet. One step later the player held a Decoy. [Screenshot](evidence/webstorm-debug-gadget.png). So the gadget now comes on arrival, never before.
+
+The fixes cost little: in 30 scripted matches Precision won 12 instead of 13, and always staying left against robots that cannot learn won 18 instead of 19. The other win counts quoted on this page stayed the same.
 
 ## The test the scripts missed
 
 A blind agent found the target and tried the circles on the floor but landed no hits in ten seconds. A second reached the core and still thought the opening countdown belonged to them. Those observations led to a clearly separate demo, easier robot targets, an explicit capture marker and separate hit and core counters. An earlier script had been aiming at exact coordinates.
 
-The [scripted matches](proof.js) then got slower reactions and shakier aim. Over the same 30 seeds, always staying left won 2. The same player against robots with learning switched off won 19. Answering each prediction won 19. These are scripts, not visitor statistics. A harsher [stress test](visitors.js) with no dodging lost every lane match with or without learning, so it shows nothing about learning. We publish both.
+The [scripted matches](proof.js) then got slower reactions and shakier aim. Over the same 30 seeds, always staying left won 2. The same player against robots with learning switched off won 18. Answering each prediction won 19. These are scripts, not visitor statistics. A harsher [stress test](visitors.js) with no dodging lost every lane match with or without learning, so it shows nothing about learning. We publish both.
 
 ## The screen told people everything at once
 
@@ -53,6 +72,12 @@ One of the changes on the way was a sentence. The hint stopped describing the ro
 
 The next problem was timing. The eye showed up before the player had any habit, so it was only a rule on a sign. Now the first ten seconds hold three lessons, one at a time, and each waits until the player has done it: throw, run, then the eye. The eye opens after a few throws from one lane, at the moment the robots turn to that lane. That took four more rounds. In round 8 it never opened, because one lucky hit had left the robots dizzy. Round 9 scored 7 of 10 and the reviewer explained the game unprompted: the robots learn your lane, so you switch and hit them while they watch the old one. It also said the lesson feels scripted, which is fair.
 
-All nine rounds are in [LOOK.md](LOOK.md). The reviewers were AI agents, not visitors.
+## A warning that did nothing
+
+Then the lesson had a new fault: the eye opened, the lane went red, and nothing happened to a player who stayed. A warning without a threat teaches nothing. Now the robots draw their aim into that lane and fire together. Stay, and you are hit and lose 100 points. Leave, and they hit an empty lane and you score.
+
+For rounds 10 and 11 the reviewers also got a short clip of live play. All six understood both halves, staying and leaving. Three fresh reviewers in round 11 gave 6, 6 and 6.5 of 10 for clarity, and 6, 5 and 6.5 for wanting to play. They still counted eight or nine messages in 26 seconds. Those are not great scores, and they are not hidden.
+
+All eleven rounds are in [LOOK.md](LOOK.md). The reviewers were AI agents, not visitors. The last small fixes, Junie's included, came after round 11 and were not blind-tested.
 
 [Build diary](BUILD.md) · [Automated checks](adaptive.test.js) · [Play the game](https://kyisaiah47.dev/hackathons/tryout/)

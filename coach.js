@@ -98,6 +98,7 @@ function wanted(g, m) {
     }
     if (g.stage === 1) {
         if (t < 43.5) return {id: 'hold', text: 'They want the core back. <b>Keep hitting them</b>', core: true}
+        if (!g.gear && t < 53) return {id: 'gadget', text: '<b>Run to a gadget.</b> Each one helps you', gadget: true}
         if (t > 79) return {id: 'habit', text: 'Make them expect one lane. <b>Then switch!</b>'}
         if (m.tip && t < m.tip.until && g.bots[m.tip.bot].dead > t) m.tip.until = t
         if (m.tip && t < m.tip.until) return {id: m.tip.id, text: m.tip.text, bot: m.tip.bot}

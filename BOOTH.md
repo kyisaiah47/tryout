@@ -17,7 +17,7 @@ One staff member, who sets it up in the morning. After that the job is to hand o
 | Waiting, with 5 people ahead | About 10 to 12 minutes | Calculated |
 | Reset | None by hand. The end card leaves after 12 seconds, or the next player taps New player | 30 clean resets in a row, slowest 40.6 ms |
 | No Wi-Fi | Everything is in one folder, under 1 MB | Full match with all outside requests blocked: none were attempted |
-| Learning it | Three instructions, one at a time, in play | AI reviewers of stills only, [nine rounds](LOOK.md) |
+| Learning it | Three instructions, one at a time, in play | AI reviewers of stills and short clips only, [eleven rounds](LOOK.md) |
 | The crowd | Second window with the live match, today's best scores and a replay of the best throw | Two windows on one computer |
 | Long day | The demo plays by itself when nobody is there | 15 minutes in a browser on the build before this one, 7 matches, no errors |
 | Privacy | Names are picked from a list. Nothing is typed or sent. Scores stay in that browser | Read from the code and the request log |
