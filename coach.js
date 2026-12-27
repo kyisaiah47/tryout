@@ -1,5 +1,5 @@
 import {pads, clamp} from './rules.js'
-import {guarded, habit, learning, expect} from './match.js'
+import {guarded, habit, learning, expect, EYE_LESSON} from './match.js'
 
 // One instruction at a time. This module decides what the player should read next.
 // It has no DOM, so the tests can replay a whole match and count the changes.
@@ -86,31 +86,25 @@ function wanted(g, m) {
         if (m.slipped && t < m.fled + 2.4) return {id: 'slipped', win: true, text: 'They hit an empty lane. <b>Throw now!</b>', bot: open?.[1]}
         if (g.claim) {
             if (t < (m.claimed ??= t) + 2.5) return {id: 'mine', win: true, text: 'The core is yours!'}
-            // The finer skill waits until they can throw, run and take the core.
-            if (!g.peeked && t < m.claimed + 14) return g.hold
-                ? {id: 'steady', text: 'Drag onto a robot. <b>Let go to hide</b>', bot: open?.[1]}
-                : {id: 'peek', text: '<b>Hold down on yourself</b> to stand up', self: true}
+            // The eye is golden while it learns. Say so before anything new.
+            if (t < g.claimAt + EYE_LESSON) return {id: 'watching', text: 'The eye learns <b>where you throw from</b>', lane: here}
             if (!g.gear && t < 37) return {id: 'gadget', text: '<b>Run to a gadget.</b> Each one helps you', gadget: true}
             return {id: 'points', text: 'Keep hitting. <b>Your points grow</b>'}
         }
         // Throw, run and the eye come first. The goal waits until those are learned.
-        if (learning(g) && !m.fled) return {id: 'throw', text: near.length ? '<b>Click the robot</b> to throw' : 'Nice! <b>More robots are coming</b>', bot: open?.[1]}
+        if (learning(g) && !m.fled) return {id: 'throw', text: '<b>Click each robot</b> that pops up', bot: open?.[1]}
         if (g.hits < 3) return {id: 'hits', text: `<b>Hit ${3 - g.hits} more</b> to open the core`, bot: open?.[1]}
         return {id: 'core', text: '<b>Run to the gold circle</b> to take the core', core: true}
     }
     if (g.stage === 1) {
         if (t < 43.5) return {id: 'hold', text: 'They want the core back. <b>Keep hitting them</b>', core: true}
         if (t > 79) return {id: 'habit', text: 'Make them expect one lane. <b>Then switch!</b>'}
-        // The idea of the game, said once, while the robots are visibly staring at the lane.
-        const seen = habit(g)
-        if (!m.learned && t > 47 && seen.sure > .55) m.learned = t
-        if (m.learned && t < m.learned + 4) return {
-            id: 'learning',
-            text: 'The robots learn <b>where you throw from</b>',
-            lane: seen.lane
-        }
         if (m.tip && t < m.tip.until && g.bots[m.tip.bot].dead > t) m.tip.until = t
         if (m.tip && t < m.tip.until) return {id: m.tip.id, text: m.tip.text, bot: m.tip.bot}
+        // The finer skill waits until they have held the core for a while.
+        if (!g.peeked && t > 53 && t < 62) return g.hold
+            ? {id: 'steady', text: 'Drag onto a robot. <b>Let go to hide</b>', bot: open?.[1]}
+            : {id: 'peek', text: '<b>Hold down on yourself</b> for a sharp throw', self: true}
         if (!m.tip || t > m.tip.until + 2.5) {
             const next = near.find(([b]) => tips[b.kind] && !m.seen.has(b.kind))
             if (next) {

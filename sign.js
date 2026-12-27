@@ -92,12 +92,13 @@ export function makeSign({T, group, mesh, soft}) {
     function tiles(text, x, y, w, h) {
         [...text].forEach((ch, i) => {
             const left = x + i * (w + 8)
-            c.fillStyle = p.tile;
+            // A place with no digit yet stays pale, so it does not read as a missing sign.
+            c.fillStyle = ch === ' ' ? '#12274120' : p.tile;
             roundRect(c, left, y, w, h, 14);
             c.fill()
             c.font = font(Math.min(h * .86, w * 1.5));
-            write(ch, left + w / 2, y + h / 2 + Math.min(h * .86, w * 1.5) * .36, ch === ' ' ? p.tile : p.digit)
-            c.fillStyle = '#0005';
+            write(ch, left + w / 2, y + h / 2 + Math.min(h * .86, w * 1.5) * .36, p.digit)
+            c.fillStyle = ch === ' ' ? '#0000' : '#0005';
             c.fillRect(left, y + h / 2 - 2, w, 4)
         })
     }

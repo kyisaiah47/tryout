@@ -58,15 +58,18 @@ export function knock(g, points, core) {
     return lost
 }
 
+/** Seconds after the core is taken in which the sign only talks about the golden eye. */
+export const EYE_LESSON = 9
+
 export function track(g, id) {
     g.bait = g.t + 1.15;
     // A cardboard copy stays behind for as long as it fools them.
     if (g.gear === 'Decoy') g.decoy = {x: g.x, z: g.z, t: g.t, until: g.bait}
     g.visits[pads[id].lane]++;
     g.spots[id]++
-    // The first lessons are throw, run and the eye. Gadgets wait until those are done,
-    // and until the core is taken and the player has stood up once, so nothing talks over those.
-    if (!g.gear && id >= 3 && !learning(g) && (!g.lesson || g.stage || g.claim && (g.peeked || g.t > 28))) g.gear = ['Shield', 'Decoy', 'Bounce'][pads[id].lane]
+    // The first lessons are throw, run and the eye. Gadgets wait until those are done, the core is taken
+    // and the sign has said what the golden eye does, so nothing talks over those.
+    if (!g.gear && id >= 3 && !learning(g) && (!g.lesson || g.stage || g.claim && g.t > g.claimAt + EYE_LESSON)) g.gear = ['Shield', 'Decoy', 'Bounce'][pads[id].lane]
 }
 
 import {weights} from './trajectory-weights.js'
@@ -299,6 +302,7 @@ export function update(g, dt) {
         if (phase === 1 && !g.claim) {
             g.core = 40;
             g.claim = true;
+            g.claimAt = g.t;
             g.event = 'LATE ENTRY'
         }
     }
@@ -317,6 +321,7 @@ export function update(g, dt) {
     volley(g)
     if (!phase && !g.claim && g.pad >= 9 && g.hits >= 3) {
         g.claim = true;
+        g.claimAt = g.t;
         g.score += Math.round((40 - t) * 22);
         g.event = 'CORE ONLINE'
     }

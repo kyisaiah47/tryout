@@ -48,7 +48,7 @@ export function makeHud({sign, words, core, say}) {
         // Words float above the thing they describe, and stay below the scoreboard.
         // Near the middle they step aside, so the core stays in view.
         const aside = x => Math.abs(x) < 2.6 ? x + (x < 0 ? -2.3 : 2.3) : x
-        const at = place === 'hit' && g.burst ? [aside(g.burst.x), 3.3, g.burst.z + .5]
+        const at = place === 'hit' && g.burst ? [aside(g.burst.x), 4.9, g.burst.z + .5]
             // Over the lane they fired into, so cause and effect are in one place.
             : place === 'old' && g.volley ? [g.volley.x, 3.4, g.volley.z]
             : place === 'core' ? [core.x - 5.6, 5.4, core.z + 1]
@@ -62,7 +62,7 @@ export function makeHud({sign, words, core, say}) {
         if (g.gear && g.gear !== gear && !g.move) {
             gear = g.gear;
             // In front of the feet, so it never covers the robot to click.
-            words.say(gadgets[gear], 0, 'note', g.x, .5, g.z + 2, g.t);
+            words.say(gadgets[gear], 0, 'note', g.x, .2, Math.min(g.z + 3, 6.6), g.t);
             word = gadgets[gear]
         }
     }

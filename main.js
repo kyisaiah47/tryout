@@ -506,7 +506,7 @@ function guide(t, dt) {
         : line.id === 'core' ? [[pads[10].x, .5, pads[10].z + .33], 0xffc234]
             : b?.dead <= t ? [[b.x, b.kind === 'Spotter' || b.kind === 'Captain' ? 4.9 : 3.3, b.z + .3], line.culprit ? 0xff5a36 : teal]
                 : line.pad >= 0 ? [[pads[line.pad].x, .5, pads[line.pad].z + .33], 0x4df5d5]
-                    : line.self && !g.move ? [[g.x, 2.3, g.z], 0x4df5d5] : []
+                    : line.self && !g.move ? [[g.x, 3.4, g.z], 0x4df5d5] : []
     props.pointer.visible = show && !board && !!above
     if (above) {
         props.pointer.position.set(above[0], above[1] + (calm ? 0 : .3 * Math.abs(Math.sin(t * 5))), above[2]);
