@@ -91,7 +91,7 @@ export function trick(name, age) {
                 // Off to the outside of the court and low, so it never crosses the sign.
                 const u = unit(deflect / .56)
                 scene.disc = u < 1
-                scene.dx = 1 + 1.3 * u
+                scene.dx = 1 + 1.2 * u
                 scene.dz = 1 - .55 * u
                 scene.dy = u * (7 - 4 * u)
                 const reset = 1 - ease((deflect - .56) / .48)

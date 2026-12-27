@@ -96,7 +96,9 @@ test('two equal throws, one hit and one guarded deflection', () => {
     }
     assert.ok(beat(1.4).bat > .99)
     const rebound = beat(1.7)
-    assert.ok(rebound.disc && rebound.dx < 0 && rebound.dz < 1 && rebound.dy > 4)
+    assert.ok(rebound.disc && rebound.dx > 1.5 && rebound.dz < 1 && rebound.dy > 2)
+    // It leaves low and to the outside, so it never crosses the words on the sign.
+    for (let frame = 81; frame <= 115; frame++) assert.ok(beat(frame / 60).dy < 3.5)
     assert.equal(beat(2.2).paddle, 0)
     assert.deepEqual(trick('route', .59), idle)
 })
