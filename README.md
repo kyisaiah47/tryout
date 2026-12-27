@@ -1,6 +1,6 @@
 # TRYOUT
 
-[MIT license](LICENSE) • Mouse-only disc sport. [Play the staging build](https://tryout-staging.kyisaiah47.workers.dev/)
+[MIT license](LICENSE) • Mouse-only disc sport. [Play TRYOUT](https://kyisaiah47.dev/hackathons/tryout/) • [Spectator screen](https://kyisaiah47.dev/hackathons/tryout/?board)
 
 ## Run a booth
 
@@ -21,3 +21,9 @@ Practice uses ?practice and the scripted input exercise uses ?demo. Add ?board t
 Run npm test for the controller and match checks, node trajectories.js --save to refit the current model and node proof.js for scripted matches. See BUILD.md for methodology and limitations.
 
 Left gives 35% faster throws. The middle path gets close to the core. Right earns 24 extra points per hit. Switch cover when MOVE appears. A flank catches stationary players even if they duck. In Clutch, the robots read your recent shots every ten seconds. Feed them three or more throws in a lane, then switch and land a hit after the read for a 150-point bait bonus.
+
+## Behind the match
+
+[AI workflow story](AI_SHOWCASE.md) • [WebStorm and gameplay notes](BUILD.md) • [Comparison rounds](COMPARE.md)
+
+To repeat the browser endurance check, build the game, then run `python3 tools/endurance.py > trial.jsonl`. Open http://127.0.0.1:8783 in a fresh, visible browser window with no other game windows open. Do not reload. The script uses the actual canvas and emits a sample every 30 seconds for 15 minutes. Frame rate here counts animation callbacks. Browser heap size is optional and excludes GPU memory. This intentionally sends precise synthetic input and automatically restarts completed matches. The test harness is excluded from the public build.
