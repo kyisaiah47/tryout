@@ -115,9 +115,10 @@ export function hit(g, b, a) {
         g.clumsy = g.t + 3
     }
     if (lane(g) === 2) g.score += 24
-    g.score += 100 + (g.t - b.dead < 1.08 ? 28 : 0) + (surprise ? 65 : 0) + (a.steady ? 57 : 0) + (g.move ? 32 : 0)
+    g.score += 100 + (g.t - b.dead < 1.08 ? 28 : 0) + (surprise ? 65 : 0) + (a.steady ? 46 : 0) + (g.move ? 32 : 0)
     g.hits++;
     g.event = fooled ? 'BAIT +150' : surprise ? 'OUTPLAY' : a.steady ? 'PRECISION' : 'DIRECT HIT';
+    b.impact = g.t;
     g.burst = {x: b.x, z: b.z, t: g.t}
     b.hp--;
     b.dead = g.t + (g.stage === 2 ? (b.hp <= 0 ? Infinity : 1.1) : 1.65)
@@ -150,33 +151,7 @@ export function update(g, dt) {
         }
     }
     if (phase === 2 && t >= g.nextRead) predict(g)
-    // A warning stays tied to a physical barrier, not the pointer.
-    if (g.pad !== g.lastPad) {
-        if (g.warning) {
-            g.escapes++;
-            g.event = 'FLANK EVADED'
-        }
-        g.stationary = 0;
-        g.lastPad = g.pad;
-        g.warning = false
-    }
-    g.stationary += dt
-    const deadline = [7.5, 6, 4.8][lane(g)]
-    g.warning = g.stationary >= deadline - 1.8
-    g.remaining = deadline - g.stationary
-    if (g.stationary >= deadline) {
-        g.breaks++;
-        g.stationary = 0;
-        g.warning = false
-        if (!g.move) {
-            g.downs++;
-            g.hurt = t + 1;
-            g.lock = t + .85;
-            g.hold = false;
-            g.score = Math.max(0, g.score - 120);
-            g.event = 'FLANKED'
-        }
-    }
+    pressure(g, dt)
     if (!phase && !g.claim && g.pad >= 9 && g.hits >= 3) {
         g.claim = true;
         g.score += Math.round((40 - t) * 22);
@@ -193,7 +168,8 @@ export function update(g, dt) {
         if (b.i === 3) target = 0
         b.x = target + Math.min(1, t * .75) * (phase === 0 && b.i === 0 ? 3 : 1.88) * Math.sin(angle)
         b.z = b.i === 3 ? -13 : -10
-        if (b.kind === 'Rusher') b.z += 2.6 * clamp(1 - (b.next - t) / 2, 0, 1)
+        if (b.kind === 'Rusher') b.z += 4.8 * clamp(1 - (b.next - t) / 2, 0, 1)
+        if (!phase && b.i === 0 && b.kind !== 'Rusher') b.z += 3.7 * (.5 + .5 * Math.cos(t * .69))
         if (b.kind === "Captain") b.z -= 1
         if (phase === 1 && (b.i === 0 || b.i === 2)) {
             b.x = (b.i - 1) * (7.45 + .8 * Math.sin(angle));
@@ -228,13 +204,50 @@ export function update(g, dt) {
         g.hurt = t + 1.1;
         g.lock = t + .74;
         g.downs++;
-        g.score = Math.max(0, g.score - 85);
-        g.event = 'TAGGED'
+        const lost = Math.min(g.score, 85);
+        g.score -= lost;
+        g.event = 'TAGGED';
+        g.penaltyUntil = t + 1.04;
+        g.penalty = lost ? 'TAGGED −' + lost : 'TAGGED'
         g.pad = pads.reduce((best, p, i) => Math.hypot(p.x - g.x, p.z - g.z) < Math.hypot(pads[best].x - g.x, pads[best].z - g.z) ? i : best, 0)
         g.move = null;
         g.slide = false;
         g.x = pads[g.pad].x;
         g.z = pads[g.pad].z;
         g.hold = false
+    }
+}
+
+export function pressure(g, dt) {
+    const t = g.t;
+    // A warning stays tied to a physical barrier, not the pointer.
+    if (g.pad !== g.lastPad) {
+        if (g.warning) {
+            g.escapes++;
+            g.event = 'FLANK EVADED'
+        }
+        g.stationary = 0;
+        g.lastPad = g.pad;
+        g.warning = false
+    }
+    g.stationary += dt
+    const deadline = [7.5, 6, 4.8][lane(g)]
+    g.warning = g.stationary >= deadline - 1.8
+    g.remaining = deadline - g.stationary
+    if (g.stationary >= deadline) {
+        g.breaks++;
+        g.stationary = 0;
+        g.warning = false
+        if (!g.move) {
+            g.downs++;
+            g.hurt = t + 1;
+            g.lock = t + .85;
+            g.hold = false;
+            const lost = Math.min(g.score || 0, 120);
+            if (g.stage !== undefined) g.score -= lost;
+            g.event = 'FLANKED';
+            g.penaltyUntil = t + 1.04;
+            g.penalty = lost ? 'FLANKED −' + lost : 'FLANKED'
+        }
     }
 }

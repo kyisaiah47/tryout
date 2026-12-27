@@ -59,3 +59,20 @@ test('a quiet interval cannot bank a bait bonus', () => {
     wait(g, 10.1);
     assert.equal(g.trapReady, false)
 })
+test('practice also forces a move by six seconds', () => {
+    let g = start();
+    wait(g, 4.5);
+    assert.ok(g.warning);
+    wait(g, 1.6);
+    assert.equal(g.breaks, 1);
+    assert.ok(g.downs)
+})
+test('a rusher enters the middle and impact starts a reaction', () => {
+    let g = fresh();
+    init(g, 3);
+    wait(g, 2.95)
+    const bot = g.bots.find(b => b.kind === 'Rusher')
+    assert.ok(bot.z > -6);
+    hit(g, bot, {});
+    assert.equal(bot.impact, g.t)
+})

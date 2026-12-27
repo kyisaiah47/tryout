@@ -1,4 +1,4 @@
-import {track, learn, hit, update} from './match.js'
+import {track, learn, hit, update, pressure} from './match.js'
 
 export const settings = {throwSpeed: 54, sprint: 17, slide: 0.23, peek: 0.12}
 export const clamp = (x, min, max) => Math.max(min, Math.min(max, x))
@@ -15,7 +15,7 @@ export function start() {
         t: 0,
         x: 0,
         z: 4,
-        pad: 1,
+        pad: 1, stationary: 0, lastPad: 1, breaks: 0, escapes: 0, downs: 0,
         peek: 0,
         lock: 0,
         discs: [],
@@ -57,6 +57,7 @@ export function tick(g, dt) {
         }
     }
     g.peek = clamp(g.peek + (g.hold ? dt : -dt) / settings.peek, 0, 1)
+    if (!g.bots[0].kind) pressure(g, dt)
     if (g.bots[0].kind) update(g, dt); else for (let b of g.bots) {
         if (b.dead > t) continue
         b.x = 5 * Math.sin(t * .49 + Math.max(0, t - 10) * .32)
@@ -74,6 +75,7 @@ export function tick(g, dt) {
             b.next = t + 3;
             g.hits++;
             g.event = 'DIRECT HIT';
+            b.impact = t;
             g.burst = {x: b.x, z: b.z, t}
         } else g.event = 'LEAD THE THROW'
         return false

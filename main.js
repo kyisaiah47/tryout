@@ -66,12 +66,24 @@ for (let side of [-1, 0, 1]) {
         prev = p
     })
 }
-const covers = pads.map(({x, z}) => {
-    let a = group();
-    a.position.set(x, 0, z);
-    box(a, 0, .43, -.58, 2.3, .86, .64, 0x7c8999);
-    box(a, 0, .87, -.58, 2.36, .09, .66, white);
-    box(a, 0, .56, -.245, 1.7, .13, .04, teal);
+const covers = pads.map(({x, z, lane}, i) => {
+    const a = group(), h = [1.6, 1.43, 1.27][lane] + .08 * (i % 2)
+    a.position.set(x, 0, z)
+    const color = [0x506886, 0x48736f, 0xb57a4c][lane]
+    if (lane === 0) {
+        box(a, 0, h / 2, -.66, 2.5, h, .57, color)
+        for (let sign of [-1, 1]) box(a, sign * 1.15, h * .52, -.45, .22, h * 1.04, .95, white)
+    } else if (lane === 1) {
+        let pod = mesh(a, new T.CylinderGeometry(1.15, .98, h, 32), color, 0, h / 2, -.82)
+        pod.scale.z = .52
+        mesh(a, new T.CylinderGeometry(1.2, 1.2, .1, 32), white, 0, h, -.82).scale.z = .53
+    } else {
+        for (let j of [-1, 1]) {
+            let panel = box(a, .49 * j, h / 2, -.63, 1.1, h, .38, color)
+            panel.rotation.y = -j * .45
+        }
+    }
+    box(a, 0, h * .74, -.21, 1.45, .15, .07, teal)
     return ring(a, 0, .04, .33, .67, teal)
 })
 let hero = group(), body = group(hero)
@@ -81,10 +93,13 @@ oval(body, 0, 1.98, .04, .323, .11, .3, dark)
 box(body, 0, 1.44, .26, .19, .33, .035, teal)
 const legs = [], arms = []
 for (let j of [-1, 1]) {
-    let a = group(body);
+    let a = group(hero);
     a.position.set(j * .2, .98, 0);
-    oval(a, 0, -.46, 0, .14, .53, .15, dark);
-    oval(a, 0, -.88, -.09, .16, .11, .26, white);
+    oval(a, 0, -.23, 0, .15, .31, .15, dark);
+    a.knee = group(a);
+    a.knee.position.y = -.46;
+    oval(a.knee, 0, -.21, 0, .14, .27, .13, dark);
+    oval(a.knee, 0, -.42, -.09, .16, .11, .26, white);
     legs.push(a)
     a = group(body);
     a.position.set(j * .4, 1.55, 0);
@@ -105,7 +120,11 @@ function robot() {
     return a
 }
 
-const bots = Array.from({length: 4}, robot), discs = Array.from({length: 6}, () => ring(s, 0, 0, 0, .34, 0xfff23b)),
+const bots = Array.from({length: 4}, robot), discs = Array.from({length: 6}, () => {
+        const d = ring(s, 0, 0, 0, .56, 0xffff91);
+        mesh(d, new T.CircleGeometry(.49, 28), 0xffae00, 0, 0, 0, false).material.side = T.DoubleSide;
+        return d
+    }),
     boom = ring(s, 0, 0, 0, 1, 0xffef5c)
 const practice = location.search.includes('practice'), demoMode = location.search.includes('demo')
 if (!practice) $('details').hidden = true
@@ -114,6 +133,15 @@ if (!practice) init(g, Math.floor(Math.random() * 900) + 1)
 const core = ring(s, 0, .1, -6, 1.2, 0xffc234)
 core.visible = !practice
 const beam = bots.map(() => mesh(s, new T.CylinderGeometry(.035, .035, 1, 6), red, 0, 0, 0, false))
+
+const sparks = Array.from({length: 18}, (_, i) => mesh(s, new T.OctahedronGeometry(.15), i % 2 ? 0xffcb26 : 0xffffff, 0, 0, 0, false))
+const incoming = [...bots, null].map(() => {
+    let d = oval(s, 0, 0, 0, .39, .39, .39, red);
+    ring(d, 0, 0, 0, 1.4, 0xff592b);
+    return d
+})
+const flanker = robot()
+flanker.children[0].material.color.setHex(red)
 
 function aimBeam(m, b) {
     let p = new T.Vector3(b.x, 1.4, b.z), q = new T.Vector3(g.x, .7, g.z)
@@ -164,16 +192,16 @@ function input(e) {
             best = d
         }
     })
-    if (id >= 0 && !g.bots.some(b => b.dead <= g.t && dist(b.x, 1.5, b.z) < .055)) {
+    if (id >= 0 && !g.bots.some(b => b.dead <= g.t && dist(b.x, 1.93, b.z) < .073)) {
         move(g, id);
         g.hold = true;
         return
     }
-    let b = g.bots.filter(b => b.dead <= g.t).sort((a, b) => dist(a.x, 1.5, a.z) - dist(b.x, 1.5, b.z))[0]
+    let b = g.bots.filter(b => b.dead <= g.t).sort((a, b) => dist(a.x, 1.5, a.z) - dist(b.x, 1.93, b.z))[0]
     if (!b) return
-    let [tx, ty] = screen(b.x, 1.5, b.z)
-    let dx = (u - tx) / (screen(b.x + 1, 1.5, b.z)[0] - tx)
-    fire(g, b.x + dx, b.z + (Math.abs(ty - v) > .061 ? 4 : 0))
+    let [tx, ty] = screen(b.x, 1.93, b.z)
+    let dx = (u - tx) / (screen(b.x + 1, 1.93, b.z)[0] - tx)
+    fire(g, b.x + dx, b.z + (Math.abs(ty - v) > .085 ? 4 : 0))
 }
 
 canvas.onpointerdown = e => {
@@ -184,7 +212,7 @@ onpointerup = onblur = onpointercancel = () => g.hold = false
 canvas.onpointermove = e => {
     if (g.hold && e.buttons && g.peek > .8 && g.t > g.lock) {
         let q = canvas.getBoundingClientRect();
-        if ((e.clientY - q.top) / q.height < .36) input(e)
+        if ((e.clientY - q.top) / q.height < .46) input(e)
     }
 }
 let last = 0
@@ -192,18 +220,47 @@ let last = 0
 function draw(ms) {
     let dt = Math.min(.06, (ms - last) / 1000);
     last = ms;
-    if (practice || g.started) tick(g, dt); else tick(g, 0)
-    let t = g.t
-    c.position.set(g.x * .24, 9.4, 15 + g.z * .23);
-    c.lookAt(g.x * .24, 1, -3 + g.z * .13);
+    if (ms >= (g.freeze || 0)) tick(g, practice || g.started ? dt : 0)
+    let t = g.t, impact = g.burst, age = impact ? t - impact.t : 99
+    if (impact && g.lastImpact !== impact) {
+        g.lastImpact = impact;
+        g.freeze = ms + 48
+    }
+    let kick = age < .2 ? Math.cos(age * 25) * (.2 - age) : 0
+    c.position.set(g.x * .18, 6.95 + kick * .5, 13.4 + g.z * .18 + kick)
+    c.lookAt(g.x * .18, .87, -2.2 + g.z * .12)
     c.updateMatrixWorld()
-    hero.position.set(g.x, 0, g.z);
-    body.scale.y = g.move && !g.slide || g.lock > t ? 1 : g.slide ? .56 : .83 + .17 * g.peek
-    body.rotation.z = g.slide ? .72 : g.move ? -.1 : 0
+    hero.position.set(g.x, 0, g.z)
+    const rise = g.move && !g.slide || g.lock > t && !(g.hurt > t) ? 1 : g.slide ? 0 : g.peek, crouch = 1 - rise
+    if (g.peek > .8) g.peeked = true
+    body.position.set(.12 * g.peek, -.48 * crouch, .29 * crouch)
+    body.rotation.x = -.68 * crouch
+    body.rotation.z = g.slide ? .56 : -.09 * g.peek
+    body.position.z += 1.18 * crouch
+    body.position.y += .05 * crouch
     legs.forEach((l, i) => {
-        l.rotation.x = (i ? 1 : -1) * (g.move ? Math.sin(t * 26) * .85 : .21);
-        arms[i].rotation.x = i && g.lock > t ? 1.6 : -l.rotation.x
+        let run = g.move && !g.slide ? (i ? 1 : -1) * Math.sin(t * 26) * .78 : 0
+        l.position.y = .1 + .88 * Math.cos(crouch * 1.13)
+        l.rotation.x = 1.13 * crouch + run
+        l.knee.rotation.x = -2.26 * crouch
+        arms[i].rotation.x = i && g.lock > t ? 1.6 : .86 * crouch - run
     })
+    sparks.forEach((m, i) => {
+        m.visible = age < .46
+        if (m.visible) {
+            let d = .7 + age * (3 + i % 4);
+            m.position.set(impact.x + d * Math.sin(i * 2.4), 1.7 + d * Math.cos(i * 2.4) - age * age * 4, impact.z + Math.sin(i) * d * .5);
+            m.scale.setScalar(1.5 - age * 3)
+        }
+    })
+    flanker.visible = !!g.warning && !g.done
+    incoming[4].visible = flanker.visible && g.remaining < .66
+    if (flanker.visible) {
+        const x = g.x + (g.x > 0 ? -1 : 1) * (4 + g.remaining)
+        flanker.position.set(x, 1.6, g.z - 2)
+        let f = clamp(g.remaining / .66, 0, 1)
+        incoming[4].position.set(g.x + (x - g.x) * f, 1 + 2 * f, g.z - 2 * f)
+    }
     covers.forEach((m, i) => m.material.color.setHex(i === g.pad ? g.warning ? red : white : teal))
     let tags = ''
     bots.forEach((a, i) => {
@@ -211,24 +268,45 @@ function draw(ms) {
         a.visible = !!b && b.dead <= t;
         beam[i].visible = !!b && a.visible && b.next - t < .65 && !g.done
         if (beam[i].visible) aimBeam(beam[i], b)
-        if (!a.visible) return
+        incoming[i].visible = beam[i].visible
+        if (beam[i].visible) {
+            let f = clamp((b.next - t) / .65, 0, 1);
+            incoming[i].position.set(g.x + (b.x - g.x) * f, 1 + f + .72 * Math.sin(f * Math.PI), g.z + (b.z - g.z) * f)
+        }
+        a.scale.setScalar(1.31)
+        a.rotation.y = 0
+        if (!a.visible) {
+            if (b && t - b.impact < .44 && !g.done) {
+                let f = (t - b.impact) / .44;
+                a.visible = true;
+                a.rotation.y = f * 6;
+                a.rotation.z = f * 4;
+                a.scale.setScalar(1.31 * (1 - f));
+                a.position.set(b.x, 2 * Math.sin(f * Math.PI), b.z - 3 * f)
+            }
+            return
+        }
         a.children[0].material.color.setHex(({Spotter: 0xff8524, Captain: 0x944ae0, Shield: 0x4288ff})[b.kind] || red)
         a.rotation.z = Math.sin(4 * t + i) * .09
         let caption = !practice && guarded(g, b) ? 'FLANK' : b.kind || 'CLICK'
         if (!practice && !g.shots) caption = 'CLICK'
         if (g.stage === 2) caption += ' ' + b.hp
 
-        a.position.set(b.x, .1 * Math.sin(t * 5 + i), b.z);
-        let [u, v] = screen(b.x, 2.6, b.z)
-        tags += '<i style="left:' + u * 100 + '%;top:' + v * 100 + '%;background:' + (b.next - t < .75 ? '#ffb087' : 'white') + '">' + (b.next - t < .75 ? 'DUCK' : caption) + '</i>'
+        a.position.set(b.x, .22 + .1 * Math.sin(t * 5 + i), b.z);
+        let [u, v] = screen(b.x, 3.38, b.z)
+        tags += '<i style="left:' + u * 100 + '%;top:' + v * 100 + '%;background:' + (b.next - t < .75 ? '#ffb087' : 'white') + '">' + (b.next - t < .75 ? (g.warning ? 'MOVE' : g.hold ? 'RELEASE' : 'INCOMING') : caption) + '</i>'
     })
     if (!practice && !g.done) {
         let [x, y] = screen(0, .3, -6)
-        tags += '<i style="left:' + x * 100 + '%;top:' + y * 100 + '%;background:#ffe587">' + (g.stage === 0 && !g.claim ? 'CORE ' + Math.min(3, g.hits) + '/3' : 'CORE ' + g.core + '%') + '</i>'
+        tags += '<i style="left:' + x * 100 + '%;top:' + y * 100 + '%;background:#ffe587">' + (g.stage === 0 && !g.claim ? 'HITS ' + Math.min(3, g.hits) + '/3' : 'CORE ' + g.core + '%') + '</i>'
     }
     if (g.warning && !g.done) {
         const [x, y] = screen(g.x, 2.3, g.z)
         tags += '<i style="left:' + x * 100 + '%;top:' + y * 100 + '%;background:#ff673a;color:white">MOVE • ' + g.remaining.toFixed(1) + '</i>'
+    }
+    if (!practice && g.shots && !g.gear) for (const i of [3, 4, 5]) {
+        const [u, v] = screen(pads[i].x, 1.7, pads[i].z)
+        tags += '<i style="left:' + u * 100 + '%;top:' + v * 100 + '%;background:#8bffea">' + ['SHIELD', 'DECOY', 'BOUNCE'][i - 3] + '</i>'
     }
     labels.innerHTML = tags
     discs.forEach((m, i) => {
@@ -236,8 +314,9 @@ function draw(ms) {
         m.visible = !!d;
         if (d) {
             let f = (t - d.t) / d.d;
-            m.position.set(d.from + (d.x - d.from) * f, 1.5 + .42 * Math.sin(Math.PI * f), d.at + (d.z - d.at) * f);
-            m.rotation.y = t * 12
+            m.position.set(d.from + (d.x - d.from) * f, 1.83 + .42 * Math.sin(Math.PI * f), d.at + (d.z - d.at) * f);
+            m.rotation.x = 1.12;
+            m.rotation.z = t * 12
         }
     })
     let a = g.burst;
@@ -259,12 +338,15 @@ function draw(ms) {
     if (!practice) {
         const stage = ['BREAK IN', 'HOLD THE CORE', 'CLUTCH'][g.stage]
         roundLabel.textContent = stage + '   /   ' + Math.max(0, Math.ceil([40, 90, 135][g.stage] - t)) + 's   •   ' + g.score
-        statusLabel.textContent = (g.gear || 'Pick a lane') + '   /   ' + (g.peek > .8 ? 'STEADY' : g.slide ? 'SLIDE' : g.expose > t ? 'REVEALED' : 'CORE ' + g.core + '%')
-        let goal = g.stage === 2 ? g.tell : g.stage === 1 ? 'Protect the core   /   Hit purple to slow the team' : !g.shots ? 'Click robots • Get to the gold ring' : !g.gear ? 'Click mint cover   /   Left shield   •   Middle decoy   •   Right bounce' : !g.claim ? 'Hit 3 robots and click cover beside the gold ring' : 'Hold cover to peek   /   Drag to aim   /   Release to duck'
+        statusLabel.textContent = (g.gear || 'Choose any lane') + '   /   ' + (g.peek > .8 ? 'STEADY' : g.slide ? 'SLIDE' : g.expose > t ? 'REVEALED' : !g.stage ? (g.claim ? 'ONLINE' : 'BREAK IN') : 'CORE ' + g.core + '%')
+        let goal = 'Protect the core • Hit purple to slow the team'
+        if (!g.stage) goal = !g.shots ? "Click a robot to throw" : !g.gear ? "Click any mint stripe to sprint" : !g.peeked ? "Hold a barrier to peek" : !g.claim ? "Land three hits and reach the gold ring" : "Defend the ring"
         if (g.stage === 2) goal = (g.reads.at(-1)?.time > t - 3 ? 'NEW READ   /   ' : '') + g.tell + '   /   Next read ' + Math.ceil(g.nextRead - t) + 's'
         if (g.stage === 2 && g.nextRead - t < 1.8) goal = 'Reading your last shots • Switch after the countdown ' + Math.ceil(g.nextRead - t)
-        if (g.warning && g.stage !== 2) goal = 'Flank incoming • Click another mint barrier'
-        if (!g.warning && g.gear && g.claim && g.stage === 0 && t % 8 > 4) goal = ['Long lane • Faster throws', 'Inside • Close range', 'Risk lane • +24 per hit'][pads[g.pad].lane]
+        if (g.hold) goal = 'Drag to throw • Release to duck'
+        if (beam.some(m => m.visible) && !g.stage) goal = g.hold ? 'Release to duck' : 'Stay behind cover'
+        if (g.warning) goal = 'Flank incoming • Click another mint barrier'
+
         hint.textContent = g.done ? (g.won ? 'MATCH WON' : 'TEAM LOST') + '   •   ' + g.hits + ' hits   /   ' + g.surprise + ' surprises   •   Click to restart' : goal
         core.material.color.setHex(g.core < 30 ? red : 0xffc234)
         if (g.done) {
@@ -272,30 +354,46 @@ function draw(ms) {
             reaction.style.opacity = '1'
         }
     }
+    if (g.penaltyUntil > t && !g.done) {
+        reaction.textContent = g.penalty;
+        reaction.style.opacity = '1'
+    }
+    covers.forEach((ring, i) => {
+        const p = pads[i], fade = p.z > g.z + .55 && Math.abs(p.x - g.x) < 1.94 && p.z - g.z < 5
+        for (const m of ring.parent.children) if (m !== ring && m.material.transparent !== fade) {
+            m.material.transparent = fade;
+            m.material.opacity = fade ? .19 : 1;
+            m.material.depthWrite = !fade;
+            m.material.needsUpdate = true
+        }
+    })
     r.render(s, c);
     requestAnimationFrame(draw)
 }
 
 requestAnimationFrame(draw)
 
-window.readTrial = () => [g.t, g.pad, g.hits, g.shots, g.peek, g.stage, g.core, g.score, g.won, g.tell, g.reads, g.traps]
+window.readTrial = () => [g.t, g.pad, g.hits, g.shots, g.peek, g.stage, g.core, g.score, g.won, g.tell, g.reads, g.traps, g.downs, g.done, g.breaks]
 // Deterministic input exercise for recording and regression checks.
 if (demoMode) {
-    let next = .6, n = 0
+    const precise = location.search.includes('precision')
+    if (!practice) init(g, 7)
+    let next = .7, run = 1.8, n = 0
+    const route = precise ? [5, 11, 13] : [3, 9, 12, 6]
 
     function demo() {
-        if (g.done) return;
-        g.started = true;
+        if (g.done) return
+        g.started = true
+        if (g.t >= run) {
+            move(g, route[n++ % route.length]);
+            run = g.t + (precise ? 4.15 : 2.8)
+        }
+        g.hold = precise && next - g.t < .23
         if (g.t >= next) {
-            let id = [3, 8, 10, 12, 5, 1, 6, 13][n % 8]
-            let b = g.bots.filter(b => b.dead <= g.t && !guarded(g, b)).sort((a, b) => a.next - b.next)[0]
-            let step = n % 3 === 1, p = step ? pads[id] : b
-            if (p) {
-                let [u, v] = screen(p.x, step ? .56 : 1.5, p.z - (step ? .5 : 0)), q = canvas.getBoundingClientRect()
-                input({clientX: q.left + u * q.width, clientY: q.top + v * q.height})
-                if (!step) g.hold = false
-                n++;
-                next = g.t + (step ? 1.04 : .72)
+            const b = g.bots.filter(b => b.dead <= g.t && !guarded(g, b)).sort((a, b) => a.hp - b.hp)[0]
+            if (b) {
+                fire(g, b.x + .24 * Math.sin(7 + g.t), b.z);
+                next = g.t + (precise ? 1.24 : .94)
             }
         }
         requestAnimationFrame(demo)
