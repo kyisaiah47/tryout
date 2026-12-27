@@ -55,6 +55,17 @@ const ring = (p, x, y, z, w, k) => {
 const dark = 0x203248, white = 0xf5f7fa, teal = 0x04ebd2, red = 0xff472f
 const {soft, barrier, react} = decor({s, mesh, group, oval, sun, ring})
 const covers = pads.map(barrier)
+// The ring the sign names: thick, with a dark edge, drawn over the cover it lies behind but under the player.
+const goldRing = group()
+goldRing.position.set(pads[10].x, .12, pads[10].z)
+goldRing.visible = false
+for (const [tube, k] of [[.17, dark], [.1, 0xffc234]]) {
+    const m = mesh(goldRing, new T.TorusGeometry(1.3, tube, 8, 56), k, 0, 0, 0, false)
+    m.rotation.x = Math.PI / 2
+    m.material.depthTest = m.material.depthWrite = false
+    m.material.fog = false
+    m.renderOrder = tube > .1 ? 4 : 5
+}
 const hero = makeAthlete({T, s, soft, mesh, group, oval, ring})
 let thrownAt = -9
 
@@ -115,6 +126,9 @@ function aimBeam(m, b) {
     m.scale.y = p.distanceTo(q)
     m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), q.sub(p).normalize())
 }
+
+const hunt = beam[0].clone()
+s.add(hunt)
 
 const sign = makeSign({T, group, mesh, soft}), words = makeWords({T, s})
 const pennant = makePennant({T, group, mesh}), props = makeProps({T, s, mesh, group})
@@ -178,6 +192,7 @@ let fontsReady = 0, showing = ''
 const hud = makeHud({sign, words, core: coreAt, say: $('#line')})
 document.fonts?.load('400 40px Lilita').then(() => {
     sign.refresh();
+    watch.refresh();
     fontsReady = 1
 })
 // A beam of light joins the open core to the ring that takes it.
@@ -515,14 +530,16 @@ function guide(t, dt) {
 
     // One arrow, on the thing the board is talking about.
     const b = g.bots[line.bot], [above, color] = line.id === 'goal' ? [[coreAt.x - 3.1, BALL, coreAt.z], 0xffc234]
-        : line.id === 'core' ? [[pads[10].x, .5, pads[10].z + .33], 0xffc234]
-            : b?.dead <= t ? [[b.x, b.kind === 'Spotter' || b.kind === 'Captain' ? 4.9 : 3.3, b.z + .3], line.culprit ? 0xff5a36 : teal]
+        : line.id === 'core' ? line.safe ? [[pads[10].x, .5, pads[10].z + .33], 0xffc234] : []
+            : b?.dead <= t && (line.culprit || !attacking(g, b)) ? [[b.x, b.kind === 'Spotter' || b.kind === 'Captain' ? 4.9 : 3.3, b.z + .3], line.culprit ? 0xff5a36 : teal]
                 : line.pad >= 0 ? [[pads[line.pad].x, .5, pads[line.pad].z + .33], 0x4df5d5]
                     : line.self && !g.move ? [[g.x, 3.4, g.z], 0x4df5d5] : []
-    props.pointer.visible = show && !board && !!above
+    // It is gone as soon as the player stands on the circle.
+    props.pointer.visible = show && !board && !!above && !(line.pad === g.pad && !g.move)
     if (above) {
         props.pointer.position.set(above[0], above[1] + (calm ? 0 : .3 * Math.abs(Math.sin(t * 5))), above[2]);
         props.pointer.color(color)
+        props.pointer.front(line.pad >= 0)
         // Beside the core it points sideways, so it never covers the board.
         props.pointer.rotation.z = line.id === 'goal' ? Math.PI / 2 : 0
     }
@@ -547,23 +564,40 @@ function guide(t, dt) {
         // The called circle lies over cover but under the player.
         m.material.transparent = !called
         const gold = line.id === 'core' && i === 10
-        m.material.color.setHex(here ? g.warning ? red : white : gold ? 0xff9d00 : teal)
+        if (gold) goldRing.scale.setScalar(line.safe && !calm ? 1.06 + .08 * Math.sin(t * 9) : .94)
+        // Pale gold while they are about to throw, bright gold the moment the run is safe.
+        m.material.color.setHex(here ? g.warning ? red : white : gold ? line.safe ? 0xff9d00 : 0xd9a441 : teal)
         // Cover hides most of a circle, so the one to click draws on top of it.
         m.material.depthTest = !called
         m.renderOrder = called ? 5 : 0
-        m.material.opacity = here || loud ? 1 : 0
-        m.scale.setScalar(called && !calm ? (gold ? 1.6 : 1.12) + .12 * Math.sin(t * 9) : gold ? 1.6 : over.pad === i ? 1.12 : 1)
+        m.material.opacity = !gold && (here || loud) ? 1 : 0
+        if (gold) m.material.transparent = true
+        if (gold && !line.safe) m.scale.setScalar(1.25)
+        else m.scale.setScalar(called && !calm ? (gold ? 1.6 : 1.12) + .12 * Math.sin(t * 9) : gold ? 1.6 : over.pad === i ? 1.12 : 1)
     })
 
+    goldRing.visible = show && line.id === 'core'
+    // The light shows the way from the start: thin and pale while they are about to throw, wide and bright once it is safe.
+    const go = show && line.id === 'core' && !!line.safe
     shaft.visible = show && line.id === 'core'
-    if (shaft.visible) shaft.material.opacity = calm ? .34 : .3 + .08 * Math.sin(t * 6)
+    shaft.scale.x = shaft.scale.z = go ? 1 : .45
+    if (go && !g.green) {
+        // The sign says to wait for this word.
+        words.say('Go!', 0, 'big', pads[10].x + 2.1, 1.7, pads[10].z + .4, t)
+        if (ctx?.state === 'running') tone(ctx, 660, 990, .16)
+    }
+    g.green = go
+    if (shaft.visible) shaft.material.opacity = !go ? .34 : calm ? .6 : .55 + .12 * Math.sin(t * 6)
     const seen = habit(g), watchingVolley = g.volley && (!g.volley.done || t < g.volley.doneAt + 2.4), left = (g.rewardUntil || 0) - t
     watch.update(t, dt, {
         look: watchingVolley ? g.volley.x : g.x,
         volley: watchingVolley,
         lane: seen.lane,
         sure: g.done ? 0 : seen.sure,
-        locked: (g.stage === 2 || watchingVolley) && !g.done,
+        // Once they have been fooled in the first round, that lane costs nothing any more.
+        locked: (g.stage === 2 || watchingVolley && g.volley.done !== 'fooled') && !g.done,
+        free: watchingVolley && g.volley.done === 'fooled',
+        charged: g.charged ? t - g.charged : -1,
         fooled: left > 0 && left <= 1.5 ? 1 - left / 1.5 : 0,
         bots: g.bots.map(b => ({x: b.x, z: b.z, up: !watchingVolley && b.dead <= t && !g.done}))
     })
@@ -624,10 +658,18 @@ function draw(ms) {
             m.scale.setScalar(1.5 - age * 3)
         }
     })
-    // The robot that caught you stays beside you while the sign explains it.
-    const caught = g.hitBy?.why === 'still' && t >= g.hitAt && t < g.hitAt + 1.6 && !g.move
-    flanker.visible = (!!g.warning || caught) && !g.done
-    incoming[4].visible = flanker.visible && !caught && g.remaining < .66
+    // The robot that caught you stays beside you just long enough to be seen, then the way out is clear again.
+    const caught = g.hitBy?.why === 'still' && t >= g.hitAt && t < g.hitAt + .8 && !g.move
+    // In the last round the sign counts the robots, so no extra one comes in: the nearest of them takes aim instead.
+    const hunter = g.stage === 2 && g.warning && !g.done && g.bots.filter(b => b.dead <= t).sort((a, b) => Math.abs(a.x - g.x) - Math.abs(b.x - g.x))[0]
+    flanker.visible = (!!g.warning || caught) && !g.done && g.stage < 2
+    incoming[4].visible = (flanker.visible && !caught || !!hunter) && g.remaining < .66
+    hunt.visible = !!hunter
+    if (hunter) {
+        aimBeam(hunt, hunter)
+        const f = clamp(g.remaining / .66, 0, 1)
+        incoming[4].position.set(g.x + (hunter.x - g.x) * f, 1 + f + .72 * Math.sin(f * Math.PI), g.z + (hunter.z - g.z) * f)
+    }
     if (flanker.visible) {
         const x = g.x + (g.x > 0 ? -1 : 1) * (4 + (caught ? 0 : g.remaining))
         // It comes in nearer to the camera, low in the picture, so it leaves the robots at the wall in view.
@@ -726,7 +768,7 @@ function draw(ms) {
             // Cover in the way of a run ducks too, so nobody runs through a solid box.
             || crossed(p, i)
             // The gold circle lies behind its own cover, so that cover lies down while the sign sends you there.
-            || i === 10 && shaft.visible
+            || i === 10 && g.coach?.line?.id === 'core' && !g.done
         ring.parent.scale.y = T.MathUtils.damp(ring.parent.scale.y, foreground ? .008 : low ? .16 : 1, calm ? 60 : 11, dt)
     })
     pennant.root.visible = ended > .02
@@ -783,6 +825,8 @@ window.readScene = () => ({
     text: $('#line').textContent,
     word: hud.word,
     line: g.coach?.line?.id,
+    safe: !!g.coach?.line?.safe,
+    spoken: g.coach?.changes || 0,
     target: g.coach?.line?.pad ?? -1,
     bots: g.bots.map(b => ({
         impact: b.impact,

@@ -1,28 +1,35 @@
-import {pads, clamp} from './rules.js'
-import {guarded, habit, learning, expect, EYE_LESSON} from './match.js'
+import {pads, clamp, settings} from './rules.js'
+import {guarded, habit, learning, expect, EYE_LESSON, REACH} from './match.js'
 
-// One instruction at a time. This module decides what the player should read next.
+// One instruction at a time. This module decides what the arrow points at and what the player should read next.
+// Pictures follow the game at once. Words are rare: each is said once, and none is replaced before it can be read.
 // It has no DOM, so the tests can replay a whole match and count the changes.
 export const LANES = ['left', 'middle', 'right']
 
-const tips = {
-    Captain: 'Captain gives orders. <b>Hit it to slow them all</b>',
-    Spotter: 'Spotter finds you. <b>Hit it first</b>',
-    Rusher: 'Rusher charges at you. <b>Hit it early</b>',
-    Shield: 'Shield hides. <b>Throw from another side</b>'
-}
 // After a hit the sign says what did it and how to avoid it.
 const ouch = {
     up: 'You stood up too long. <b>Let go to hide</b>',
     run: 'They hit you running. <b>Run after they throw</b>',
     seen: 'The Spotter saw you. <b>Hit it first</b>',
-    eye: 'They knew your lane. <b>Run to another!</b>',
     close: 'The red robot got close. <b>Hit it early</b>',
     throw: 'Hit while throwing. <b>Wait for their shot</b>',
     still: 'You stayed too long. <b>Keep moving</b>'
 }
 
 export const attacking = (g, b) => b.dead <= g.t && b.next - g.t < .65
+
+/** The core is open and nobody has taken it yet. */
+const coreOpen = g => g.stage === 0 && !g.claim && g.hits > 2 && !(learning(g) && !g.volley?.done)
+
+// Seconds a person needs to see "Go!" and click. It never lights up for less.
+const NOTICE = .7
+
+/** Would a run to the core, started now, arrive before the next throw? */
+export function safe(g, spare = 0) {
+    // Never while a robot is winding up, even for a short run: the sign says after the throw.
+    const run = Math.max(.7, Math.hypot(pads[10].x - g.x, pads[10].z - g.z) / settings.sprint + settings.slide + .1) + spare
+    return !g.bots.some(b => b.dead < g.t + run && Math.max(b.next, b.dead) < g.t + run) && !(g.hurt > g.t + .4)
+}
 
 /** Nearest cover worth running to, preferring one that is closer to the core. */
 export function escape(g) {
@@ -40,26 +47,45 @@ export function escape(g) {
     return best
 }
 
+/** Closest cover out of the red robot's reach, never in the red lane. */
+function clear(g, b) {
+    let best = -1, cost = Infinity
+    pads.forEach((p, i) => {
+        const d = Math.hypot(p.x - g.x, p.z - g.z)
+        if (i !== g.pad && Math.abs(p.x - b.x) >= REACH + .3 && !(g.stage === 2 && p.lane === g.watch) && d < cost) {
+            cost = d;
+            best = i
+        }
+    })
+    return best
+}
+
 function wanted(g, m) {
     const t = g.t, near = g.bots.map((b, i) => [b, i]).filter(([b]) => b.dead <= t)
     // Point at a robot that is not hidden behind the core.
     const open = near.find(([b]) => !guarded(g, b) && Math.abs(b.x) > 1.7) || near.find(([b]) => !guarded(g, b)) || near[0]
     if (g.warning && !g.move) return {
-        id: 'move', urgent: true, text: 'Move! <b>Click the circle</b>', pad: escape(g),
-        left: clamp(g.remaining / 1.8, 0, 1)
+        id: 'move', topic: 'stay', urgent: true, text: 'Move! <b>Click the circle</b>',
+        pad: coreOpen(g) && safe(g) ? 10 : escape(g), left: g.remaining
     }
-    if (g.hold && g.peek > .3 && near.some(([b]) => attacking(g, b))) return {
-        id: 'duck',
-        urgent: true,
-        text: 'Let go <b>to hide!</b>'
+    if (g.hold && g.peek > .3 && near.some(([b]) => attacking(g, b))) return {id: 'duck', topic: 'up', urgent: true, text: 'Let go <b>to hide!</b>'}
+    // "Throw now" must be true for as long as it takes to read and throw: nobody else may be about to fire.
+    if (g.rewardUntil > t && !(g.hurt > t) && (m.words.id === 'fooled' || !near.some(([b]) => b.next - t < 1.5)))
+        return {id: 'fooled', win: true, text: 'You fooled them! <b>Throw now!</b>', left: g.rewardUntil - t, bot: open?.[1]}
+    if (g.hitBy?.why === 'eye' && g.volley && !g.volley.done) return {id: 'eye', text: '', pad: leave(g, g.volley.lane)}
+    // In Clutch the red lane comes before what hit you: leaving it is the answer to both.
+    // Once they run for another lane, they have done it and the sign moves on.
+    if (g.stage === 2 && pads[g.move ? g.move.id : g.pad].lane === g.watch) return {id: 'switch', text: 'They expect you here. <b>Switch lanes!</b>', pad: feint(g)}
+    // What hit you, with the arrow on the robot that did it. An open core comes first: one clear order until it is taken.
+    const going = coreOpen(g)
+    // Cover does not stop the red robot up close. Say so while there is still time to run, with the circle to run to.
+    const chaser = g.stage && !g.move && !(g.hurt > t) && !(g.lock > t) && near.find(([b]) => b.kind === 'Rusher' && Math.abs(g.x - b.x) < REACH && b.next - t < 1.9)
+    if (chaser) return {id: 'near', topic: 'close', urgent: true, text: 'The red robot is close. <b>Run!</b>', pad: clear(g, chaser[0])}
+    if (!going && g.hitBy && g.hitBy.why !== 'eye' && t >= g.hitAt && t < g.hitAt + 2.6) return {
+        id: 'ouch-' + g.hitBy.why, topic: {up: 'up', run: 'run', still: 'stay', close: 'close'}[g.hitBy.why], text: ouch[g.hitBy.why],
+        bot: g.hitBy.why === 'seen' ? g.bots.findIndex(b => b.kind === 'Spotter') : g.hitBy.bot, culprit: true
     }
-    if (g.rewardUntil > t) return {id: 'fooled', win: true, text: 'You fooled them! <b>Throw again!</b>'}
-    // What hit you, with the arrow on the robot that did it.
-    if (g.hitBy?.why === 'eye' && g.volley && !g.volley.done) return {id: 'ouch-eye', text: ouch.eye, pad: leave(g, g.volley.lane)}
-    if (g.hitBy && g.hitBy.why !== 'eye' && t >= g.hitAt && t < g.hitAt + 2.6) return {id: 'ouch-' + g.hitBy.why, text: ouch[g.hitBy.why],
-        bot: g.hitBy.why === 'seen' ? g.bots.findIndex(b => b.kind === 'Spotter') : g.hitBy.bot, culprit: true}
-    if (m.batted > t && pads[g.move ? g.move.id : g.pad].lane === g.watch) return {id: 'batted', text: 'They knew this lane. <b>Leave the red lane</b>', pad: feint(g)}
-    if (m.blocked > t) return {id: 'blocked', text: 'It has a shield. <b>Throw from another side</b>'}
+    if (!going && m.blocked > t) return {id: 'blocked', text: 'It has a shield. <b>Throw from another side</b>'}
 
     if (g.stage === 0) {
         if (!g.hits && !g.claim) return {id: 'throw', text: '<b>Click the robot</b> to throw', bot: open?.[1]}
@@ -67,7 +93,9 @@ function wanted(g, m) {
         // The eye opens only once this player has a habit, at the moment the robots turn to that lane.
         // At least two robots must be up, so there is someone to see turning.
         const eye = habit(g), here = pads[g.pad].lane
-        if (!m.eyed && !g.claim && !g.move && eye.sure > .55 && eye.lane === here && g.history.length > 3 && near.length > 1
+        if (!m.eyed && !g.claim && !m.said.has('run') && !g.move && eye.sure > .55 && eye.lane === here && g.history.length > 3 && near.length > 1
+            // The line before it has been read.
+            && t - m.words.at >= READ
             // Dizzy robots do not look like they expect anything.
             && !(g.clumsy > t + 2)) {
             m.eyed = t;
@@ -82,51 +110,35 @@ function wanted(g, m) {
             m.leftFor = g.move ? g.move.id : g.pad
         }
         if (m.eyed && !m.fled) return {id: 'eye', text: 'They expect you here. <b>Run to another lane</b>', pad: leave(g, m.eyeLane)}
-    // They did it: say what just happened, for as long as the robots are dizzy.
+        // They did it: say what just happened, for as long as the robots are dizzy.
         if (m.slipped && t < m.fled + 1.9) return {id: 'slipped', win: true, text: 'They hit an empty lane. <b>Throw now!</b>', bot: open?.[1]}
-        // Before the goal: what that eye on the floor is.
-        if (m.fled && !g.claim && t < (m.watchFrom ??= t) + 4.5) return {id: 'watching', text: 'The eye learns <b>where you throw from</b>', lane: eye.lane}
         if (g.claim) {
-            if (t < (m.claimed ??= t) + EYE_LESSON) return {id: 'mine', win: true, text: 'The core is yours! <b>Hold it to win</b>'}
-            if (!g.gear && t < 37) return {id: 'gadget', text: '<b>Run to a gadget.</b> Each one helps you', gadget: true}
-            return {id: 'points', text: 'Keep hitting. <b>Your points grow</b>'}
+            if (t < (m.claimed ??= t) + EYE_LESSON) return {id: 'mine', topic: 'hold', win: true, text: 'The core is yours! <b>Hold it to win</b>'}
+            if (!g.gear && t < 37) return {id: 'gadget', tip: true, text: '<b>Run to a gadget.</b> Each one helps you', gadget: true}
+            return {id: 'play', text: ''}
         }
-        // Throw, run and the eye come first. The goal waits until those are learned.
-        if (learning(g) && !m.fled) return {id: 'throw', text: '<b>Click each robot</b> that pops up', bot: open?.[1]}
-        if (g.hits < 3) return {id: 'hits', text: `<b>Hit ${3 - g.hits} more</b> to open the core`, bot: open?.[1]}
-        return {id: 'core', text: 'Steal their core. <b>Run to the gold circle</b>', core: true}
+        // Throw, run and the eye come first. The arrow is enough, unless the player stopped throwing.
+        if (learning(g) && !m.fled) return {id: 'each', tip: true, text: g.t - m.threw > 4 ? '<b>Click each robot</b> that pops up' : '', bot: open?.[1]}
+        if (going) return {id: 'core', topic: 'run', text: 'Win the golden core: at Go, <b>click its ring</b>', core: true, safe: m.go = safe(g, m.go ? 0 : NOTICE)}
+        return {id: 'hits', tip: true, text: '<b>Hit robots</b> to open the core', bot: open?.[1]}
     }
     if (g.stage === 1) {
-        if (t < 43.5) return {id: 'hold', text: 'They want the core back. <b>Keep hitting them</b>', core: true}
-        if (!g.gear && t < 53) return {id: 'gadget', text: '<b>Run to a gadget.</b> Each one helps you', gadget: true}
-        if (t > 79) return {id: 'habit', text: 'Throw from one lane. <b>In round 3, switch!</b>'}
-        if (m.tip && t < m.tip.until && g.bots[m.tip.bot].dead > t) m.tip.until = t
-        if (m.tip && t < m.tip.until) return {id: m.tip.id, text: m.tip.text, bot: m.tip.bot}
+        if (t < 43.5) return {id: 'hold', topic: 'hold', text: 'They want the core back. <b>Keep hitting them</b>', core: true}
+        if (!g.gear && t < 53) return {id: 'gadget', tip: true, text: '<b>Run to a gadget.</b> Each one helps you', gadget: true}
+        if (t > 79) return {id: 'habit', tip: true, text: t < 84 ? 'Throw from one lane. <b>In round 3, switch!</b>' : ''}
         // The finer skill waits until they have held the core for a while.
         if (!g.peeked && t > 53 && t < 62) return g.hold
             ? {id: 'steady', text: 'Drag onto a robot. <b>Let go to hide</b>', bot: open?.[1]}
-            : {id: 'peek', text: '<b>Hold down on yourself</b> for a sharp throw', self: true}
-        if (!m.tip || t > m.tip.until + 2.5) {
-            const next = near.find(([b]) => tips[b.kind] && !m.seen.has(b.kind))
-            if (next) {
-                m.seen.add(next[0].kind)
-                m.tip = {id: next[0].kind, text: tips[next[0].kind], bot: next[1], until: t + 4.5}
-                return {id: m.tip.id, text: m.tip.text, bot: m.tip.bot}
-            }
-        }
-        return {id: 'power', text: 'Every hit <b>powers the core</b>'}
+            : {id: 'peek', tip: true, text: '<b>Hold down on yourself</b> for a sharp throw', self: true}
+        return {id: 'play', text: ''}
     }
     // One rule in Clutch: the red lane is where they expect you.
-    // Once they run for another lane, they have done it and the sign moves on.
-    if (pads[g.move ? g.move.id : g.pad].lane === g.watch) return {
-        id: 'switch',
-        text: `They expect you ${['on the left', 'in the middle', 'on the right'][g.watch]}. <b>Switch lanes</b>`,
-        pad: feint(g)
-    }
     // While the word about the last throw is still up, the sign does not cheer the next one on.
-    return g.trapReady && !(t < (g.hush || 0))
+    // Nor does it call for a throw while the player is hurt or a robot is aiming.
+    const calm = !(g.hurt > t) && !near.some(([b]) => attacking(g, b))
+    return g.trapReady && !(t < (g.hush || 0)) && calm
         ? {id: 'strike', text: 'They look the wrong way. <b>Throw!</b>', bot: open?.[1]}
-        : {id: 'teach', text: 'Avoid the eye\'s lane. <b>Beat all three robots</b>', bot: open?.[1]}
+        : {id: 'teach', tip: true, text: m.said.has('strike') || m.said.has('fooled') ? '' : 'Avoid the red lane. <b>Hit all three robots</b>', bot: open?.[1]}
 }
 
 /** Closest cover outside one lane. */
@@ -145,32 +157,47 @@ function leave(g, lane) {
 /** Closest cover in a lane the robots are not watching. */
 export const feint = g => leave(g, g.watch)
 
+// Seconds a line needs to be read, seconds of quiet before a mere tip, and when a tip has been up long enough.
+export const READ = 2
+const QUIET = 3.5, KEEP = 5
+// These wait for the player. Every line gets its reading time, even if the player is faster.
+const patient = new Set(['throw', 'dodge', 'eye', 'core', 'move', 'switch', 'near'])
+// Two reasons to leave the same spot. The line stays for as long as the circle asks for the run.
+const leaving = new Set(['move', 'switch', 'near'])
+const same = (a, b) => a === b || leaving.has(a) && leaving.has(b)
+const NONE = {id: '', text: '', at: -9}
+
+/** Decides when a line is said. A line that is over leaves an empty sign, never the next line too soon. */
+function speak(g, m, next) {
+    const t = g.t, age = t - m.words.at, topic = next.topic || next.id
+    if (m.words.text && (!same(next.id, m.words.id) && age >= READ || age >= KEEP && !patient.has(m.words.id)))
+        m.words = {...NONE, at: m.words.at}
+    if (!next.text || m.words.text || age < (next.tip ? QUIET : READ) || next.left < 1.2) return
+    // Said once. Only a player who has not hit anything yet hears the first line again.
+    if (m.said.has(topic) && next.id !== 'throw') return
+    // Nothing talks over the way to the core.
+    if (next.id === 'move' && coreOpen(g)) return
+    m.said.add(topic)
+    m.words = {id: next.id, text: next.text, at: t, urgent: !!next.urgent, win: !!next.win}
+    m.changes++
+}
+
 export function coach(g) {
-    const m = g.coach ??= {seen: new Set(), blocked: 0, moved: 0, since: -9, changes: 0}
+    const m = g.coach ??= {said: new Set(), words: NONE, blocked: 0, moved: 0, threw: 0, shots: 0, changes: 0}
     if (g.event === 'FLANK THE SHIELD') m.blocked = g.t + 2.2
-    if (g.event === 'THEY SAW IT COMING') {
-        m.batted = g.t + 2.2;
-        g.hush = g.t + 1.35
+    if (g.event === 'THEY SAW IT COMING') g.hush = g.t + 1.35
+    if (g.shots !== m.shots) {
+        m.shots = g.shots;
+        m.threw = g.t
     }
     if (!m.moved && (g.move || g.visits?.some(Boolean))) m.moved = Math.max(g.t, .01)
     // The lesson ends when they duck again, so both halves get read.
     if (g.peek > .8) m.peeking = true
     if (m.peeking && !g.hold) g.peeked = true
     const next = wanted(g, m)
-    // A finished lesson moves on at once. Everything else stays up long enough to read.
-    // "You fooled them!" comes at once and leaves with the daze, so it never stands over a robot that aims again.
-    // "Throw now!" leaves with the daze too, and "Switch lanes" once they run for another lane.
-    const rest = next.id === 'fooled' || ['fooled', 'slipped'].includes(m.line?.id) ? 0 : m.line?.id === 'switch' ? .4 : m.line?.urgent ? .8 : ['throw', 'dodge', 'eye', 'ouch-eye'].includes(m.line?.id) || m.line?.id === 'core' && g.claim ? 0 : 2
-    if (!m.line || m.line.id === next.id || next.urgent || g.t - m.since >= rest) {
-        if (m.line?.id !== next.id) {
-            m.since = g.t;
-            m.changes++
-        }
-        m.line = next
-    }
-    // No arrow back to a lane they have already chosen against.
-    if (m.line.id === 'switch' && next.id !== 'switch') m.line = {...m.line, pad: -1}
-    return m.line
+    speak(g, m, next)
+    const {text, urgent, win} = m.words
+    return m.line = {...next, text, urgent: !!text && urgent, win: !!text && win}
 }
 
 /** The same plate on the second screen, written for people who are watching. */

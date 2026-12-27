@@ -3,6 +3,8 @@ const NAVY = '#122741', CREAM = '#fff5db', GOLD = '#ffc234', MINT = '#4df5d5', R
 
 // Cream enamel won over a navy night board and a red cloth one. LOOK.md has the comparison.
 const p = {face: CREAM, ink: NAVY, loud: DEEP, tile: NAVY, digit: CREAM, frame: 0xe2391b}
+/** The colour of each robot, on the court and on the sign. */
+export const shells = {Spotter: '#ff8524', Captain: '#944ae0', Shield: '#4288ff', Rusher: RED}
 const plain = html => html.replace(/<\/?b>/g, '')
 /** "Pick one lane. <b>Teach them</b>" becomes two painted lines, the important one large. */
 export const lines = html => html.split(/<b>|<\/b>/).map((text, i) => ({
@@ -103,6 +105,61 @@ export function makeSign({T, group, mesh, soft}) {
         })
     }
 
+    /** The aim of the round as a picture: hits on the core, its power, or the robots still standing. */
+    function goal({hits, power, hp, kinds, red, run}, x, ink) {
+        c.lineWidth = 12
+        c.strokeStyle = NAVY
+        const title = (text, color = ink) => {
+            c.font = font(80);
+            write(text, x, 108, color)
+        }
+        const dot = (cx, cy, r, color) => {
+            c.beginPath();
+            c.arc(cx, cy, r, 0, 7);
+            c.fillStyle = color;
+            c.fill();
+            c.stroke()
+        }
+        if (hp) {
+            // Why a throw works now. In red ink it says to run, whenever the arrow does.
+            const up = hp.filter(Boolean).length
+            title(red ? 'Leave the red lane!' : run ? 'Too close! Run to the circle' : up > 1 ? 'They watch the red lane. Throw from here!' : 'It watches the red lane. Throw from here!', red || run ? RED : ink)
+            hp.forEach((n, i) => {
+                const left = x + (i - 1) * 420 - 150
+                c.globalAlpha = n ? 1 : .22
+                roundRect(c, left, 160, 120, 120, 34);
+                // The same colour as the robot it stands for.
+                c.fillStyle = shells[kinds?.[i]] || RED;
+                c.fill();
+                c.stroke()
+                roundRect(c, left + 22, 196, 76, 40, 18);
+                c.fillStyle = NAVY;
+                c.fill()
+                for (let k = 0; k < 4; k++) {
+                    roundRect(c, left + 142 + k * 42, 178, 30, 84, 10);
+                    c.fillStyle = k < n ? DEEP : '#12274130';
+                    c.fill()
+                }
+                c.globalAlpha = 1
+            })
+        } else if (power !== undefined) {
+            title('Core power')
+            roundRect(c, x - 470, 160, 940, 110, 40);
+            c.fillStyle = '#12274122';
+            c.fill()
+            if (power) {
+                roundRect(c, x - 470, 160, Math.max(90, 9.4 * power), 110, 40);
+                c.fillStyle = power < 30 ? RED : GOLD;
+                c.fill()
+            }
+            roundRect(c, x - 470, 160, 940, 110, 40);
+            c.stroke()
+        } else {
+            title('Open the core')
+            for (let i = 0; i < 3; i++) dot(x + (i - 1) * 190, 216, 62, i < hits ? GOLD : '#d9cfb4')
+        }
+    }
+
     let painted = ''
 
     /** @param s {{score:number, clock:number, stage:number, streak:number, text:string, mood:string, title:boolean}} */
@@ -157,7 +214,8 @@ export function makeSign({T, group, mesh, soft}) {
             c.font = font(66);
             write(`Round ${s.stage + 1}`, W - 166, 300, ink)
             const mid = 1310, room = 1480, parts = lines(s.text), x = mid - 20
-            if (parts.length < 2) {
+            if (s.goal) goal(s.goal, x, ink)
+            else if (parts.length < 2) {
                 fit(parts[0]?.text || '', 190, room);
                 write(parts[0]?.text || '', x, 242, parts[0]?.loud ? loud : ink)
             } else {

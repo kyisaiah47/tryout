@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {start, move, fire, tick, pads} from './rules.js'
 import {init, guarded, lesson} from './match.js'
-import {coach, escape, feint} from './coach.js'
+import {coach, escape, feint, safe, READ} from './coach.js'
 import {makeHud} from './hud.js'
 
 const plain = s => s.replace(/<[^>]+>/g, '')
@@ -13,9 +13,10 @@ function match(seed, throws = true) {
     let shot = .5, run = 3, last
     while (!g.done) {
         const line = coach(g)
-        if (line.id !== last?.id) {
+        if (line.text !== (last?.html || '')) {
             if (last) last.shown = g.t - last.at;
-            lines.push(last = {id: line.id, urgent: !!line.urgent, text: plain(line.text), at: g.t})
+            last = line.text ? {id: line.id, urgent: !!line.urgent, html: line.text, text: plain(line.text), at: g.t} : null
+            if (last) lines.push(last)
         }
         g.event = ''
         if (g.t > run) {
@@ -42,9 +43,52 @@ test('every instruction is short and stays long enough to read', () => {
     for (let seed = 1; seed <= 30; seed++) for (const l of match(seed).lines) {
         assert.ok(l.text.split(' ').length <= 9, l.text)
         assert.ok(l.text.length <= 48, l.text)
-        // Danger may interrupt. Ordinary lines may not replace each other early.
-        if (l.urgent && l.shown !== undefined) assert.ok(l.shown > .78, l.id + ' ' + l.shown)
+        assert.ok((l.shown ?? READ) >= READ - .001, l.text + ' ' + l.shown)
     }
+})
+test('the sign speaks rarely: nothing twice in a match, and no line starts before the last could be read', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+        const {lines} = match(seed), said = lines.filter(l => l.id !== 'throw').map(l => l.text)
+        assert.equal(new Set(said).size, said.length, seed + ' ' + said.join(' | '))
+        for (let i = 1; i < lines.length; i++) assert.ok(lines[i].at - lines[i - 1].at >= READ - .001, seed + ' ' + lines[i].text)
+        assert.ok(lines.length <= 16, seed + ' ' + lines.length)
+        assert.ok(lines.filter(l => l.at < 45).length <= 10, seed + ' ' + lines.filter(l => l.at < 45).length)
+    }
+})
+test('a visitor who runs when the light is gold always reaches the core', () => {
+    let runs = 0
+    for (let seed = 1; seed <= 30; seed++) for (const wait of [.05, .4, .7]) {
+        const g = start()
+        init(g, seed)
+        g.lesson = true
+        let shot = 1.2, green = 0, ran = false
+        while (g.t < 39 && !g.claim) {
+            const line = coach(g)
+            if (line.id === 'core' && line.safe) {
+                green ||= g.t
+                if (!g.move && g.t - green >= wait) {
+                    const before = g.downs
+                    move(g, 10)
+                    while (g.move) tick(g, 1 / 60)
+                    tick(g, 1 / 60)
+                    assert.equal(g.downs, before, seed + ' hit on the way')
+                    assert.ok(g.claim)
+                    ran = true
+                    break
+                }
+            } else green = 0
+            if (line.pad >= 0 && !g.move && line.id !== 'core') move(g, line.pad)
+            const b = g.bots.find(b => b.dead <= g.t && !guarded(g, b))
+            if (b && g.t > shot && !g.move && line.id !== 'core') {
+                fire(g, b.x, b.z)
+                shot = g.t + 1.1
+            }
+            g.event = ''
+            tick(g, 1 / 60)
+        }
+        runs += ran
+    }
+    assert.ok(runs >= 85, runs + ' of 90')
 })
 test('an idle visitor keeps seeing the first lesson or a danger call', () => {
     const {lines} = match(2, false)
@@ -90,9 +134,9 @@ test('the first ten seconds teach only throw, run and the eye, each until it is 
     let eyes = 0
     for (let seed = 1; seed <= 30; seed++) for (const wait of [.7, 1.2, 1.8]) {
         const {g, lines} = visitor(seed, wait), ids = [...new Set(lines.map(l => l.id))].filter(id => id !== 'slipped')
-        assert.ok(ids.every(id => ['throw', 'dodge', 'eye'].includes(id)) || g.coach.fled, seed + ' ' + ids.join(' '))
+        assert.ok(ids.every(id => ['throw', 'dodge', 'each', 'eye'].includes(id)) || g.coach.fled, seed + ' ' + ids.join(' '))
         assert.deepEqual(ids.slice(0, 2), ['throw', 'dodge'])
-        assert.ok(ids.length <= 4)
+        assert.ok(ids.length <= 5)
         // The sign only says they lost you when you really left the lane they watch.
         if (g.coach.slipped) assert.notEqual(pads[g.coach.leftFor].lane, g.coach.eyeLane)
         if (g.coach.eyed) {
@@ -144,7 +188,7 @@ test('every hit is explained', () => {
     assert.ok(seen.size >= 2, [...seen].join())
 })
 
-test('round two repeats the gadget instruction until 53 unless danger is urgent', () => {
+test('round two says the gadget line once, danger goes first, and the arrows stay', () => {
     const g = start();
     init(g, 1)
     g.stage = 1;
@@ -152,20 +196,33 @@ test('round two repeats the gadget instruction until 53 unless danger is urgent'
     g.claimAt = 40;
     g.t = 43.4
     assert.equal(coach(g).id, 'hold')
-    g.t = 45.6
+    g.t = 47
     let line = coach(g)
     assert.equal(line.id, 'gadget')
     assert.equal(line.text, '<b>Run to a gadget.</b> Each one helps you')
     g.warning = true;
-    g.t = 45.7
+    g.remaining = 1.7
+    g.t = 49.1
     line = coach(g)
     assert.equal(line.id, 'move')
     assert.equal(line.urgent, true)
     g.warning = false;
     g.t = 52
-    assert.equal(coach(g).id, 'gadget')
+    line = coach(g)
+    assert.deepEqual([line.id, line.gadget, line.text], ['gadget', true, ''])
     g.t = 55.1
     assert.notEqual(coach(g).id, 'gadget')
+})
+
+test('"Move!" stays up for as long as the player stands in the red lane, and leaves when they run', () => {
+    const g = start()
+    init(g, 3)
+    Object.assign(g, {stage: 2, t: 95, claim: 1, watch: 0, pad: pads.findIndex(p => p.lane === 0), move: null, rewardUntil: 0, warning: true, remaining: 1.8})
+    assert.equal(coach(g).text, 'Move! <b>Click the circle</b>')
+    g.warning = false
+    for (g.t = 95.1; g.t < 102; g.t += .1) assert.equal(coach(g).text, 'Move! <b>Click the circle</b>', 'at ' + g.t)
+    g.move = {id: pads.findIndex(p => p.lane === 2)}
+    assert.notEqual(coach(g).text, 'Move! <b>Click the circle</b>')
 })
 
 test('a player leaving the red lane is never told "They knew!" or to switch again', () => {
@@ -201,7 +258,7 @@ test('"Throw now!" is gone when the robots stop being dizzy', () => {
             const line = coach(g)
             if (line.id === 'slipped') {
                 seen++
-                assert.ok(g.clumsy - g.t > 2.2, seed + ' ' + g.t)
+                assert.ok(!line.text || g.clumsy - g.t > 2.2, seed + ' ' + g.t)
             }
             if (line.pad >= 0 && !g.move) move(g, line.pad)
             const b = g.bots.find(b => b.dead <= g.t && !guarded(g, b))
@@ -220,6 +277,8 @@ test('"You fooled them!" comes at once and is gone before a robot aims again', (
     const g = start()
     init(g, 3)
     Object.assign(g, {stage: 2, t: 95, claim: 1, watch: 0, pad: pads.findIndex(p => p.lane === 2), move: null, trapReady: true, rewardUntil: 0, warning: null})
+    // Nobody is aiming yet.
+    g.bots.forEach(b => b.next = g.t + 3)
     assert.equal(coach(g).id, 'strike')
     g.t += .2
     g.rewardUntil = g.t + 1.5
@@ -227,4 +286,14 @@ test('"You fooled them!" comes at once and is gone before a robot aims again', (
     g.trapReady = false
     g.t = g.rewardUntil + .01
     assert.notEqual(coach(g).id, 'fooled')
+})
+
+test('the sign never calls for a throw while the player is hurt or a robot is aiming', () => {
+    const g = start()
+    init(g, 3)
+    Object.assign(g, {stage: 2, t: 95, claim: 1, watch: 0, pad: pads.findIndex(p => p.lane === 2), move: null, trapReady: true, rewardUntil: 0, warning: null, hurt: 96})
+    assert.notEqual(coach(g).id, 'strike')
+    g.hurt = 0
+    g.bots.forEach(b => Object.assign(b, {dead: 0, next: g.t + .3}))
+    assert.notEqual(coach(g).id, 'strike')
 })

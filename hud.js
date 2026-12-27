@@ -11,11 +11,11 @@ const cheers = {
     'BAIT +150': ['Fooled!', 'big', 'hit'],
     'CORE ONLINE': ['Got it!', 'big', 'core'],
     'LATE ENTRY': ['Too slow!', 'bad', 'core'],
-    BAITED: ['Missed you!', 'good', 'you'],
+    BAITED: ['Decoy worked!', 'good', 'you'],
     'EMPTY LANE': ['Fooled!', 'big', 'old'],
     SAVED: ['Saved!', 'good', 'you'],
     'FLANK EVADED': ['Dodged!', 'good', 'you'],
-    BLOCKED: ['Safe!', 'good', 'you'],
+    BLOCKED: ['Covered!', 'good', 'you'],
     TAGGED: ['Ouch!', 'bad', 'you'],
     FLANKED: ['Caught!', 'bad', 'you'],
     'OLD LANE': ['Too early!', 'bad', 'hit'],
@@ -43,7 +43,7 @@ export function makeHud({sign, words, core, say}) {
         // During the lesson only results speak, not every blocked throw.
         // "They knew!" is only for a player who stayed. Someone already leaving the red lane did the right thing.
         const left = cheers[g.event]?.[2] === 'red' && pads[g.move ? g.move.id : g.pad].lane !== g.watch
-        const cheer = left || learning(g) && g.event === 'BLOCKED' ? null : cheers[g.event], change = Math.round(g.score - last)
+        const cheer = left || (learning(g) || !g.claim && g.hits > 2) && g.event === 'BLOCKED' ? null : cheers[g.event], change = Math.round(g.score - last)
         last = g.score
         if (!cheer) return
         // Dodging one robot while another hits you is still a hit.
@@ -55,7 +55,7 @@ export function makeHud({sign, words, core, say}) {
             // Over the lane they fired into, so cause and effect are in one place.
             : place === 'old' && g.volley ? [g.volley.x, 3.4, g.volley.z]
             // Over the red lane they knew about, never over a player who already left it.
-            : place === 'red' ? [(g.watch - 1) * 6.6, 3.4, 1]
+            : place === 'red' ? [(g.watch - 1) * 6.6, 4.5, 0]
             : place === 'core' ? [core.x - 5.6, 4.6, core.z + 1]
                 : place === 'land' && landed ? [aside(landed.x), 3.3, landed.z + .5] : [g.x, 3.7, g.z]
         words.say(text, change, tone, ...at, g.t)
@@ -77,7 +77,10 @@ export function makeHud({sign, words, core, say}) {
         sign.paint({
             score: g.score || 0, clock: Math.max(0, Math.ceil(end - g.t)), stage: g.stage || 0,
             streak: g.streak > 0 ? bonus(g) : 1,
-            text: line.text || '', mood: line.urgent ? 'urgent' : line.win ? 'win' : ''
+            text: line.text || '',
+            // With nothing new to say, the middle of the sign shows how far the player is.
+            goal: line.text || !g.bots?.[0]?.kind ? null : g.stage === 2 ? {hp: g.bots.map(b => Math.max(0, b.hp)), kinds: g.bots.map(b => b.kind), red: !g.move && pads[g.pad].lane === g.watch, run: line.id === 'near' || line.id === 'move'}
+                : g.claim ? {power: Math.round(g.core / 5) * 5} : {hits: Math.min(3, g.hits || 0)}, mood: line.urgent ? 'urgent' : line.win ? 'win' : ''
         })
         const text = plain(line.text || '')
         // The painted line is also there for screen readers.

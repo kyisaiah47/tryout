@@ -64,8 +64,10 @@ export function makeWatch({T, s, mesh, group}) {
         return m
     }
 
-    const wash = floor(6.15, 14.5, null, -5)
-    const edges = [floor(.95, 14.5, stripe, -4), floor(.95, 14.5, stripe, -4)]
+    const wash = floor(6.15, 19, null, -5)
+    const edges = [floor(.95, 19, stripe, -4), floor(.95, 19, stripe, -4)]
+    // They run on past the front of the picture, so the red never stops at the eye.
+    for (const m of [wash, ...edges]) m.position.z = .5
     edges[0].position.x = -3.08
     edges[1].position.x = 3.08
     // A white eye with a dark rim. Its iris grows and reddens as they learn. Gold is kept for rewards.
@@ -74,6 +76,32 @@ export function makeWatch({T, s, mesh, group}) {
     ball.material.color.setHex(0xfff5db)
     eye.material.color.setHex(0x122741)
     pupil.material.color.setHex(0x122741)
+    // What it costs to be caught here, painted across the eye itself: a dark keyline under a cream number.
+    const digits = fill => ctx => {
+        ctx.setTransform(1, 0, 0, 1.7, 0, 0)
+        ctx.clearRect(0, 0, 256, 256)
+        ctx.font = '400 104px Lilita, Court, sans-serif'
+        ctx.textAlign = 'center'
+        ctx.lineJoin = 'round'
+        ctx.lineWidth = 20
+        // The font's own minus is too thin to survive the keyline at a distance.
+        if (fill) {
+            ctx.fillText('100', 150, 110, 172)
+            ctx.fillRect(14, 62, 38, 25)
+        } else {
+            ctx.strokeText('100', 150, 110, 172)
+            ctx.strokeRect(14, 62, 38, 25)
+        }
+    }
+    const price = [false, true].map((fill, i) => floor(3, 1.55, mask(digits(fill)), i / 2 - 1.8))
+    /** Painted again once the font has loaded. */
+    const refresh = () => price.forEach((m, i) => {
+        const {map} = m.material
+        digits(i > 0)(map.image.getContext('2d'))
+        map.needsUpdate = true
+    })
+    price[0].material.color.setHex(0x122741)
+    price[1].material.color.setHex(0xfff5db)
     const parts = [ball, ring, eye, pupil]
     for (const m of parts) m.position.z = 4.95
 
@@ -97,7 +125,7 @@ export function makeWatch({T, s, mesh, group}) {
 
     let last = -Infinity, from = 0, to = 0, start = 0
 
-    function update(t, dt, {lane, look = 0, sure = 0, locked = false, volley = false, fooled = 0, bots}) {
+    function update(t, dt, {lane, look = 0, sure = 0, locked = false, volley = false, free = false, fooled = 0, charged = -1, bots}) {
         const dest = (lane - 1) * 6.6
         if (volley || t < last || last === -Infinity || t === 0) {
             from = to = dest
@@ -115,7 +143,7 @@ export function makeWatch({T, s, mesh, group}) {
         // Until they are certain, only the eye shows. The red lane and the beams mean: they are aiming here.
         const aim = locked || volley || fooled > 0
         wash.material.color.setHex(color)
-        wash.material.opacity = power * fade * (locked ? .21 : aim ? .13 : 0)
+        wash.material.opacity = power * fade * (locked ? .46 : aim ? .13 : 0)
         for (let i = 0; i < 2; i++) {
             edges[i].material.color.setHex(color)
             edges[i].material.opacity = power * fade * (locked ? 1 : aim ? .66 : 0)
@@ -131,9 +159,26 @@ export function makeWatch({T, s, mesh, group}) {
             m.position.x = inward + (m === ring || m === pupil ? glance : 0)
         }
         ball.scale.y = eye.scale.y = open
-        ring.material.color.setHex(red)
         ring.scale.set(grow, grow * open, 1)
         pupil.scale.y = open
+        // The price shows whenever they are aiming here, and jumps when it is charged.
+        const jump = charged >= 0 && charged < .7 ? Math.sin(charged / .7 * Math.PI) : 0
+        const priced = (locked || volley) && !fooled && !free
+        for (const m of price) {
+            m.visible = priced
+            m.material.opacity = power * fade
+            m.position.set(inward, .03 + jump * .6, 4.95 - jump * .5)
+            m.scale.setScalar(1 + jump * .45)
+        }
+        pupil.visible = !priced
+        // Bloodshot while they aim: the cream number, minus sign included, stands out on red from across the hall.
+        ball.material.color.setHex(priced ? red : 0xfff5db)
+        ring.material.color.setHex(priced ? 0x9c1c10 : red)
+        if (priced) {
+            // Wide open and looking straight at you, so the number stays inside the eye.
+            ring.scale.set(1.25, 1.25 * open, 1)
+            ring.position.x = inward
+        }
         // The beams sweep the lane. There is no circle on the floor for it: circles are places to stand.
         const tx = .72 * Math.sin(t * 1.7), tz = .2 + 2.9 * Math.sin(t * 1.28)
         for (let i = 0; i < beams.length; i++) {
@@ -162,5 +207,5 @@ export function makeWatch({T, s, mesh, group}) {
         }
     }
 
-    return {update}
+    return {update, refresh}
 }

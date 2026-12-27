@@ -18,6 +18,11 @@ export function makeProps({T, s, mesh, group}) {
     outline.material.side = T.BackSide
     pointer.scale.setScalar(.9)
     pointer.color = hex => face.material.color.setHex(hex)
+    /** The arrow over a circle to click is never hidden, not even by a robot that rushes in. */
+    pointer.front = on => [outline, face].forEach((m, i) => {
+        m.material.depthTest = !on
+        m.renderOrder = on ? 6 + i : 0
+    })
 
     function disc(p, y, r, h, c) {
         return mesh(p, new T.CylinderGeometry(r, r, h, 20), c, 0, y, 0)
@@ -146,7 +151,8 @@ export function makeProps({T, s, mesh, group}) {
             ctx.fill(shape)
             if (line) ctx.stroke(shape)
         }
-        const milk = '#fff5db', scarlet = '#e43337'
+        // Printed in brown on brown, so nobody takes the cardboard for the player.
+        const milk = '#f0cd98', scarlet = '#a8683a'
         for (const side of [-1,1]) {
             ctx.save()
             ctx.scale(side,1)
@@ -161,6 +167,16 @@ export function makeProps({T, s, mesh, group}) {
         print('M-14 330 L14 330 L14 225 L-14 225Z', scarlet, false)
         print('M-48 230 L48 230 L53 210 L-49 210Z', scarlet)
         print('M-32 220 L-18 213 L-41 162 L-68 152Z', scarlet)
+        // It says what it is.
+        ctx.save()
+        ctx.scale(1, -1)
+        ctx.fillStyle = '#122741'
+        ctx.fillRect(-60, -204, 120, 40)
+        ctx.fillStyle = '#fff5db'
+        ctx.font = '400 34px Lilita, Court, sans-serif'
+        ctx.textAlign = 'center'
+        ctx.fillText('DECOY', 0, -172)
+        ctx.restore()
         for (let y = 0; y < 344; y += 3) {
             ctx.fillStyle = 'rgba(115,55,15,.10)'
             ctx.fillRect(-110, y, 220, .7)

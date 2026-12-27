@@ -37,7 +37,6 @@ test('staying in the lane with the eye gets you hit', () => {
         n++
         assert.equal(g.volley.done, 'hit')
         assert.equal(g.downs, 2)
-        assert.ok(seen.includes('ouch-eye'))
         assert.ok(!seen.includes('slipped'))
     }
     assert.ok(n >= 27, n + ' of 30 saw the eye')

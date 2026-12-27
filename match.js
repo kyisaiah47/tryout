@@ -81,6 +81,7 @@ export function learn(g, x, z) {
             b.until = g.t + .56;
             b.evade = g.t + 2.65;
             g.event = 'READ YOUR AIM'
+            charge(g)
         }
     }
     g.history.push(lane(g));
@@ -98,6 +99,16 @@ export const lesson = g => !!g.lesson && g.stage === 0 && g.t < 10
 /** The opening goes on until the robots have fired into the lane they watched. */
 export const learning = g => !!g.lesson && g.stage === 0 && (lesson(g) || !!g.volley && !g.volley.done)
 const holdFire = g => learning(g) || g.volley && g.t < g.volley.doneAt + 2 || !!g.lesson && g.stage === 0 && g.t < 12 && !g.move && !g.visits.some(Boolean)
+
+// What a throw or a stay in the red lane costs. The number is painted on that lane.
+export const COST = 100
+
+/** A throw from the lane they expect, seen through, costs points. Someone already leaving does not pay. */
+function charge(g) {
+    if (pads[g.move ? g.move.id : g.pad].lane !== g.watch) return
+    g.score -= Math.min(g.score, COST);
+    g.charged = g.t
+}
 
 // Seconds to read the eye before the first volley, how long the discs fly, and how soon they fire once you slip away.
 export const VOLLEY = {read: 3.4, again: 2.6, fly: .5, slip: .95}
@@ -123,7 +134,8 @@ function volley(g) {
         }
     } else if (!v.left) {
         v.left = t
-        if (v.land - t > VOLLEY.slip) v.land = t + VOLLEY.slip
+        // Never before the sign could be read.
+        if (v.land - t > VOLLEY.slip) v.land = Math.max(t + VOLLEY.slip, v.from + 2)
     }
     if (t < v.land) return
     // Nobody left to throw: wait for the next robot.
@@ -146,7 +158,8 @@ function volley(g) {
     g.hold = false;
     g.downs++
     g.hitBy = {bot: -1, why: 'eye'}
-    knock(g, 100, 0)
+    knock(g, COST, 0)
+    g.charged = t
     g.event = 'TAGGED'
     // Two hits make the point. Then the game goes on.
     if (v.hits > 1) {
@@ -211,7 +224,9 @@ export function hit(g, b, a) {
         g.batted++;
         g.streak = 0;
         // A disc thrown before the player left the red lane is no news once they are off it or running out of it.
-        g.event = pads[g.move ? g.move.id : g.pad].lane === g.watch ? 'THEY SAW IT COMING' : 'OLD LANE';
+        const stayed = pads[g.move ? g.move.id : g.pad].lane === g.watch
+        g.event = stayed ? 'THEY SAW IT COMING' : 'OLD LANE';
+        if (stayed) charge(g)
         return
     }
     // In the lesson nobody is slowed, so all of them can visibly turn to the player's lane.
@@ -259,6 +274,7 @@ export function hit(g, b, a) {
 const WATCH = .7, TAGC = 12, WARD = 3.2, STEADY = 66, FRESH = 34, SETTLE = 5
 // How close a Rusher has to be to reach over your cover.
 export const REACH = 4
+const PAUSE = 2.1
 
 // Where each robot stands, by round: [centre, swing]. Every robot keeps its own stretch of the wall,
 // so two never overlap on screen. Checked with node tools/spacing.js.
@@ -330,7 +346,8 @@ export function update(g, dt) {
             g.event = 'LATE ENTRY'
         }
     }
-    if (phase === 2 && t >= g.nextRead) predict(g)
+    // They pick a new lane once their heads are clear: no lane turns red while the stars still circle.
+    if (phase === 2 && t >= g.nextRead && !(g.clumsy > t + 2.2 && t < g.nextRead + 3)) predict(g)
     // A bait only counts while the read is new.
     if (phase === 2 && g.nextRead - t < SETTLE) {
         g.trapReady = false
@@ -357,16 +374,18 @@ export function update(g, dt) {
     for (let b of g.bots) {
         if (t < b.dead) continue
         if (holdFire(g)) b.next = Math.max(b.next, t + 1.2)
-        // Fooled robots do not aim while the sign says they were fooled.
-        if (g.rewardUntil > t) b.next = Math.max(b.next, t + .66 + b.i * .2)
+        // Fooled robots do not aim while the sign says they were fooled and to throw now.
+        if (g.rewardUntil > t) b.next = Math.max(b.next, g.rewardUntil + 1.2 + b.i * .2)
         if (t < b.next) continue
         let slow = g.clumsy > t,
             watch = phase === 2 && g.adapt && (lane(g) === g.watch || g.pad === g.spot || g.long > 8 && g.braced > .65)
         b.next = t + (slow ? 5 : 3.35) + (b.i * .24) - (watch ? WATCH : 0)
+        // While a visitor has to run for the core, every throw is followed by a pause long enough for that run.
+        if (g.lesson && !phase && g.hits > 2 && !g.claim) for (const o of g.bots) if (o !== b) o.next = Math.max(o.next, t + PAUSE + o.i * .25)
         if (b.kind === 'Spotter') {
             g.expose = t + 1.85
             const ally = g.bots.find(o => o !== b && t >= o.dead && o.next > t + 1.15)
-            if (ally && !slow) ally.next = t + 1.15
+            if (ally && !slow && !(g.lesson && !phase && g.hits > 2 && !g.claim)) ally.next = t + 1.15
         }
         // A Spotter opens you up for its team. Its own throw is still stopped by cover.
         const revealed = b.kind !== 'Spotter' && g.expose > t

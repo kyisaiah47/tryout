@@ -46,7 +46,7 @@ export function decor({s, mesh, ring, group, sun}) {
         ctx.fillRect(0, 0, w, h)
         ctx.fillStyle = '#fff0cf';
         ctx.fillRect(714, 0, 620, h)
-        ctx.fillStyle = scheme === 'stone' ? '#de784e' : '#fda66f';
+        ctx.fillStyle = scheme === 'stone' ? '#de784e' : '#ffb988';
         ctx.fillRect(1334, 0, 714, h)
         ctx.strokeStyle = '#ffffffa0';
         ctx.lineWidth = 9
@@ -58,9 +58,12 @@ export function decor({s, mesh, ring, group, sun}) {
         for (let x of [701, 1334]) ctx.fillRect(x, 0, 13, h)
         for (let i = 0; i < 50000; i++) {
             ctx.fillStyle = i % 2 ? '#0006' : '#fffa';
-            ctx.fillRect((i * 137.13 + Math.sin(i * 2.29) * 941 + 1000) % w, Math.abs(Math.sin(i * 7.1) * 7943) % h, 1, 1)
+            ctx.fillRect((i * 137.13 + Math.sin(i * 2.29) * 941 + 1000) % w, Math.abs(Math.sin(i * 7.1) * 7943) % (h - 12), 1, 1)
         }
     })
+    // The edge of the roof takes one plain row of the paint, so no speckles pile up along it.
+    const {uv, normal} = floor.geometry.attributes
+    for (let i = 0; i < uv.count; i++) if (normal.getY(i) < .9) uv.setY(i, .002)
     const shadeTex = paint(128, 128, (ctx) => {
         const v = ctx.createRadialGradient(64, 64, 17, 64, 64, 64);
         v.addColorStop(0, '#132846a0');

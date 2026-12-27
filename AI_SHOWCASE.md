@@ -29,9 +29,9 @@ So I opened the project in WebStorm's window and ran the *Robot spacing* configu
 
 The positions were worked out in the middle of a long `update` function. WebStorm's Extract Method pulled those lines into their own function, now called `formation` in [match.js](match.js). [Screenshot of the refactoring](evidence/webstorm-extract-method.png). With the code in one place, each robot got its own post and a sway that cannot reach its neighbour. The script now said 0.0% in all three rounds.
 
-My first fix looked done, but its check ignored arms and shields, and the film still showed robots touching. A new check, [tools/overlap.mjs](tools/overlap.mjs), measures the robots as drawn. By that measure they still overlapped 5.3%, 40.3% and 23.9% of the time in the three rounds. After moving the posts and the row they line up in, none touch in six full scripted matches.
+My first fix looked done, but its check ignored arms and shields, and the film still showed robots touching. A new check, [tools/overlap.mjs](tools/overlap.mjs), measures the robots as drawn. By that measure they still overlapped 5.3%, 40.3% and 23.9% of the time in the three rounds. After moving the posts and the row they line up in, they touch at most 0.2% of the time in six full scripted matches.
 
-* **Test runner.** The coach tests ran in WebStorm's test window during the work: [8 of 8 passed](evidence/webstorm-tests.png). After the last change the shared *Tests* configuration ran everything inside WebStorm: [33 passed, 0 failed](evidence/webstorm-all-tests.png). The tests added since then ran in the terminal, 38 passed.
+* **Test runner.** The coach tests ran in WebStorm's test window during the work: [8 of 8 passed](evidence/webstorm-tests.png). After the last change the shared *Tests* configuration ran everything inside WebStorm: [33 passed, 0 failed](evidence/webstorm-all-tests.png). The tests added since then ran in the terminal, where all 43 pass.
 * **Inspection.** WebStorm's inspection listed 76 findings. It found five copies of the same lettering code in [sign.js](sign.js), which are now two small functions, plus seven unused names. After the fixes 61 remain, most of them spelling style and browser names. [Before and after](evidence/webstorm-inspection.txt).
 * **Run configurations.** Build, Tests, Rules test, Robot spacing and Balance proof are in [.idea](.idea/runConfigurations), so anyone who opens the project gets them. They were written as files, not in WebStorm's dialog.
 
@@ -86,6 +86,20 @@ Round 13 gave the best scores so far: 7, 7 and 7 of 10 for clarity, 7, 8 and 8 f
 
 Round 14 checked that change. Clarity stayed at 7, 7 and 7, and nobody named "They knew!" any more. All three now named "They are dizzy", still on the sign while a robot was aiming again. It now leaves when the daze ends.
 
-All fourteen rounds are in [LOOK.md](LOOK.md). The reviewers were AI agents looking at stills and clips, not visitors. That last change came after round 14 and was not blind-tested.
+## Lines that outlived their moment
+
+Rounds 15 to 17 looked at one cue: "Throw now!", shown when the robots hit an empty lane. All nine reviewers knew what to click. Round 15 also found lines that stayed up after they stopped being true, such as "Switch lanes" for a player who had already switched. Those now leave with the moment. In round 16 nobody understood "Drain their batteries", so it became "Beat all three robots".
+
+Round 17 gave 6, 7 and 7 of 10 for clarity. It is not solved. The change from round two to round three still shows three messages in about a second and a half, and "The eye learns" comes after the eye has already struck.
+
+## Too much advice, and some of it wrong
+
+A teammate then played the build for 45 seconds with scripted clicks and counted 24 message changes. Some contradicted each other: "Run to the gold circle", then "They hit you running". Now the sign gives one order for the core, and the ring only says "Go!" after the robots have thrown. A full scripted match shows 13 lines. The first version of "Go!" lit up a moment before the blue robot fired, so it now waits until there is time to react.
+
+"Throw now!" had a similar fault: it was not always safe. So we changed the rule, not the words. Fooled robots really do hold their fire.
+
+It took eight more rounds. The final build got 6, 6 and 7 of 10 for clarity, and 7, 7 and 7 for wanting to play. That is about level with round 11 for clarity (6, 6 and 6.5) and better for wanting to play (6, 5 and 6.5). We kept asking about the same two scenes until the score held, so treat it as a floor check, not as proof. The start of round three is still the weakest moment.
+
+All twenty-five rounds are in [LOOK.md](LOOK.md). The reviewers were AI agents looking at stills and clips, not visitors. No real person has tested the game yet.
 
 [Build diary](BUILD.md) · [Automated checks](adaptive.test.js) · [Play the game](https://kyisaiah47.dev/hackathons/tryout/)

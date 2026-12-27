@@ -106,3 +106,46 @@ Three new AI reviewers each time, stills only: 16 seconds of the opening, 14 sec
 * **Changed after round 14:** "They are dizzy" comes at once and leaves when the daze ends. The line is now "Avoid the eye's lane". Not blind-tested.
 
 Still open after round 14: about ten messages in 16 seconds, though one at a time. Robots also throw single shots outside the red lane, and nothing explains those. "Then switch!" stays up for seven seconds without saying when. The core is not named in the first 16 seconds. The player can stand in front of a robot.
+
+### Rounds 15 to 17 (December 27): "Throw now!" and lines that stay too long
+
+Three new AI reviewers each time, half-second stills at 1512 x 786: six seconds around "Throw now!" and six seconds around the start of round three. They heard nothing and did not play. The player is a script. This is a shorter and harder cut than in rounds 12 to 14, so compare the scores with care.
+
+| Round | Clear | Looks | Would play | Robots react to habits |
+|---|---|---|---|---|
+| 15 | 6, 6, 6.5 | 9, 9, 8.5 | 7, 8, 7 | 5, 5, 6 |
+| 16 | 6, 7, 7 | 9, 9, 9 | 7, 8, 7 | 5, 7, 8 |
+| 17 | 6, 7, 7 | 9, 9, 8.5 | 7, 8, 7 | 5, 7, 7 |
+
+* **All nine reviewers** knew what to do at "Throw now!": click a dizzy robot.
+* **Changed after round 15:** "Throw now!" leaves when the robots recover. "Switch lanes" and its arrow leave as soon as the player runs. The habit line names round three.
+* **Changed after round 16:** "Drain their batteries" is now "Beat all three robots", and "They are dizzy" is now "Throw again!".
+
+Still open after round 17: the change to round three shows three messages in about a second and a half. "In round 3, switch!" is still up in the last second of round two. "The eye learns" comes after the eye has struck and asks for nothing. "Beat" does not say how many hits. The blue robot aims outside the red lane and nothing explains it. "Fooled!" can cover a robot.
+
+### Rounds 18 to 25 (December 27): fewer lines, one order at a time
+
+Same two windows as rounds 15 to 17, three new AI reviewers each time, stills only. They heard nothing and did not play. The player is a script.
+
+| Round | Clear | Would play | Robots react to habits |
+|---|---|---|---|
+| 18 | 5, 6, 6 | 6, 8, 7 | |
+| 19 | 6, 6, 6 | 7, 8, 7 | |
+| 20 | 5.5, 6, 6 | 6, 7, 6 | |
+| 21, first try | 6, 5, 6 | 7, 7, 7 | |
+| 21, second try | 6, 5.5, 6 | 7, 7, 6 | |
+| 22 | 6, 6, 6 | 7, 8, 7 | 6, 5, 7 |
+| 23 | 6, 6, 6 | 7, 7, 7 | 6, 5, 5 |
+| 24 | 6, 6, 6 | 7, 8, 7 | 5, 6, 5 |
+| 25, final build | 6, 6, 7 | 7, 7, 7 | 6, 5, 6 |
+
+Looks got 9, 9 and 8 in round 25.
+
+* **Read these scores with care.** We changed the game after each round and asked again about the same two scenes. We stopped when clarity was no lower than round 11 (6, 6, 6.5). The gap, 6.33 against 6.17, is too small to prove anything.
+* **Fewer lines.** A full scripted match of about 100 seconds now shows 13 lines on the sign. No tip repeats within a round.
+* **One order for the core.** The sign says "Win the golden core: at Go, click its ring". The ring lights and "Go!" appears only after the robots have thrown, with time left to react.
+* **The cost is in the picture.** The watched lane is red and carries -100. Both vanish when the robots are fooled.
+* **"Throw now!" is true.** Fooled robots hold their fire long enough for a throw.
+* **Words that say what to do.** "Too close! Run to the circle" and "Leave the red lane!" show only while they are true. The decoy is plain cardboard with DECOY printed on it.
+
+Still open after round 25: the late scene, where round three starts, is the weak one, and one reviewer in round 23 gave it 4 of 10. "Too close" does not say to what. Nothing explains the decoys or what the core gives. The line about the ring shows about a second before "Go!". "The red lane" sits next to an orange lane.
