@@ -21,10 +21,11 @@ class Logger(SimpleHTTPRequestHandler):
 
 with TemporaryDirectory() as temp:
     shutil.copytree(base.parent / 'dist', temp, dirs_exist_ok=True)
-    shutil.copy(base / 'watch.js', temp)
+    for name in ('soak.js', 'watch.js'):
+        shutil.copy(base / name, temp)
     os.chdir(temp)
     with open('index.html', 'a') as page:
-        page.write('<script src="watch.js"></script>')
+        page.write('<script src="soak.js"></script><script src="watch.js"></script>')
     with HTTPServer(('127.0.0.1', 8783), Logger) as server:
         while not getattr(server, 'finished', False):
             server.handle_request()

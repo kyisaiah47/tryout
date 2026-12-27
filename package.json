@@ -3,10 +3,12 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "mkdir -p dist && cp index.html THIRD-PARTY.txt LICENSE dist && esbuild main.js --bundle --minify --outfile=dist/game.js",
-    "test": "node --test test.js adaptive.test.js booth.test.js"
+    "build": "mkdir -p dist && cp index.html THIRD-PARTY.txt LICENSE dist && npm run -s fonts && esbuild main.js --bundle --minify --outfile=dist/game.js",
+    "fonts": "cd node_modules/@fontsource/barlow-condensed/files && cp barlow-condensed-latin-600-normal.woff2 ../../../../dist/court-600.woff2 && cp barlow-condensed-latin-800-normal.woff2 ../../../../dist/court-800.woff2 && cp barlow-condensed-latin-800-italic.woff2 ../../../../dist/court-800i.woff2",
+    "test": "node --test test.js adaptive.test.js booth.test.js coach.test.js"
   },
   "dependencies": {
+    "@fontsource/barlow-condensed": "^6.0.0",
     "esbuild": "^0.28.2",
     "three": "^0.188.0"
   }

@@ -1,28 +1,50 @@
-const button=document.getElementById('play'),canvas=document.querySelector('canvas')
-let t0=performance.now(),t1=t0,frames=0,games=0,shot=0,moveAt=1.9,max=0,last=t0,errors=0,hidden=0
-window.addEventListener('error',()=>errors++)
-function act(x,y){
- canvas.dispatchEvent(new PointerEvent('pointerdown',{pointerId:1,clientX:x,clientY:y}))
- canvas.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1}))
+// A scripted player that clicks where a person would. Paste into the page, or let the soak test load it.
+const canvas = document.querySelector('canvas'), log = window.watchLog || (() => {})
+const hand = {down: false, x: 0, y: 0}
+function send(type, [u, v], buttons) {
+    const r = canvas.getBoundingClientRect()
+    Object.assign(hand, {x: r.x + u * r.width, y: r.y + v * r.height})
+    const e = new PointerEvent(type, {bubbles: true, pointerId: 1, clientX: hand.x, clientY: hand.y, buttons})
+    try { canvas.dispatchEvent(e) } catch {}
+    window.watchHand?.(hand.x, hand.y, type)
 }
-function log(data){fetch('/log',{method:'POST',body:JSON.stringify(data)})}
-function observe(now){
- const t=(now-t0)/1000;frames++;max=Math.max(max,now-last);last=now
- if(document.hidden)hidden++
- if(now-t1>=30000||t>=900){
- log({seconds:Math.round(t),fps:+(1000*frames/(now-t1)).toFixed(2),maxGap:Math.round(max),games,heap:performance.memory?.usedJSHeapSize,errors,hidden,width:canvas.width})
- t1=now;frames=max=hidden=0
- }
- if(t>=900)return
- const a=readTrial(),s=a[0]
- if(a[13]){games++;shot=0;moveAt=1.9;document.querySelector('#again').click()}
- else if(s>=moveAt){
- const r=canvas.getBoundingClientRect(),x=s<90?(Math.floor(s/3)%2?.28:.25):a[10].at(-1)?.lane===0?.77:.25
- act(r.x+x*r.width,r.y+(x===.25?.65:.525)*r.height);moveAt=s+3
- }else if(s>shot){
- const tag=[...document.querySelectorAll('#tags i')].find(i=>/CLICK|RUSHER|SPOTTER|CAPTAIN|SHIELD/i.test(i.innerText)&&i.getBoundingClientRect().top<innerHeight*.4)
- if(tag){let b=tag.getBoundingClientRect();act(b.x+b.width/2,b.y+b.height/2);shot=s+.86}
- }
- requestAnimationFrame(observe)
+const down = at => { send('pointerdown', at, 1); hand.down = true }
+const drag = at => send('pointermove', at, 1)
+const up = () => { if (hand.down) { hand.down = false; canvas.dispatchEvent(new PointerEvent('pointerup', {bubbles: true, pointerId: 1})) } }
+let throwAt = 0, runAt = 0, peekAt = 0, last = 0, games = 0, side = 0, over = false
+
+function player(now) {
+    requestAnimationFrame(player)
+    const s = readScene(), t = s.t
+    if (s.idle || document.hidden) return
+    if (s.done) {
+        if (!over) { over = true; games++; up(); log({game: games, trial: readTrial()}) }
+        if (!window.watchOnce && !document.getElementById('card').hidden) document.getElementById('again').click()
+        return
+    }
+    if (over || t < last) { over = false; throwAt = runAt = peekAt = 0; side = 0 }
+    last = t
+    const danger = s.bots.some(b => b.up && b.attack)
+    if (hand.down) {
+        // Peek, throw once by dragging onto a robot, then let go to duck.
+        const b = s.bots.find(b => b.up && !b.guarded)
+        if (danger && s.peek > .3 || t > peekAt + 1.4) return up()
+        if (s.peek > .8 && b && t > throwAt) { drag(b.at); throwAt = t + .9; peekAt = t - 1 }
+        return
+    }
+    // Teach the robots left before Clutch, then keep out of the lane they expect.
+    const lane = t < 62 ? -1 : s.stage < 2 || s.watch !== 0 ? 0 : 2
+    const moveTo = id => { if (id === s.pad || id < 0) return false; down(s.pads[id]); up(); runAt = t + 3.1; throwAt = Math.max(throwAt, t + .75); return true }
+    if (s.started && s.warning) { if (moveTo(lane < 0 ? s.target : [[9, 6], [], [11, 8]][lane].find(i => i !== s.pad))) return }
+    if (!s.claim && s.hits >= 3 && s.pad !== 10 && t > 9) { if (t > runAt - 1.6) { down(s.core); up(); runAt = t + 3 } return }
+    if (s.line === 'peek' && t > throwAt) { down(s.pads[s.pad]); peekAt = t; return }
+    if (s.started && s.hits > 0 && t > runAt && !danger) {
+        const route = lane < 0 ? [4, 7, 3, 10, 5, 8, 12, 9] : lane === 0 ? [9, 6] : [11, 8]
+        if (moveTo(route[side++ % route.length])) return
+    }
+    if (t >= throwAt && !danger) {
+        const b = s.bots.find(b => b.up && !b.guarded)
+        if (b) { down(b.at); up(); throwAt = t + .95 }
+    }
 }
-button.click();log({start:true});requestAnimationFrame(observe)
+requestAnimationFrame(player)

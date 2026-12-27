@@ -1,6 +1,11 @@
+import {makeAthlete} from './athlete.js'
 import {take, rank, result, day, names, tone} from './booth.js'
+import {attacking, coach, watching} from './coach.js'
+import {makeCore} from './core3d.js'
 import {decor} from './court.js'
+import {makeHud} from './hud.js'
 import {init, guarded} from './match.js'
+import {kit} from './kit.js'
 import * as T from 'three'
 import {settings, pads, start, move, fire, tick, clamp} from './rules'
 
@@ -47,41 +52,8 @@ const ring = (p, x, y, z, w, k) => {
 const dark = 0x203248, white = 0xf5f7fa, teal = 0x04ebd2, red = 0xff472f
 const {soft, barrier, react} = decor({s, mesh, group, oval, sun, ring})
 const covers = pads.map(barrier)
-let hero = group(), body = group(hero)
-const coral = 0xff531c
-mesh(body, new T.CylinderGeometry(.42, .315, .76, 28), 0x222a77, 0, 1.22, 0).scale.z = .75
-soft(body, 0, .93, 0, .69, .16, .51, 0x101b3a, .07)
-soft(body, 0, 1.24, .291, .44, .05, .04, coral)
-
-soft(body, 0, 1.49, 0, .88, .48, .52, 0x2549c9, .22)
-oval(body, 0, 1.99, 0, .38, .37, .35, 0xfff3cf)
-oval(body, 0, 1.95, .05, .36, .15, .318, dark)
-soft(body, 0, 2.23, 0, .16, .27, .58, coral)
-soft(body, 0, 1.49, .261, .43, .4, .08, dark)
-for (let j of [-1, 1]) {
-    soft(body, j * .103, 1.51, .314, .063, .244, .035, white).rotation.z = -.21
-    oval(body, j * .34, 1.945, .015, .077, .152, .15, coral)
-}
-oval(body, 0, 1.79, 0, .38, .11, .32, coral)
-const sash = soft(body, -.28, 1.66, .33, .55, .135, .052, coral)
-const legs = [], arms = []
-for (let j of [-1, 1]) {
-    let a = group(hero);
-    a.position.set(j * .265, .98, 0);
-    oval(a, 0, -.23, 0, .15, .31, .15, dark);
-    a.knee = group(a);
-    a.knee.position.y = -.46;
-    oval(a.knee, 0, -.21, 0, .14, .27, .13, dark);
-    oval(a.knee, 0, -.42, -.09, .16, .11, .26, white);
-    soft(a.knee, 0, -.48, -.09, .33, .085, .51, coral);
-    legs.push(a)
-    a = group(body);
-    a.position.set(j * .4, 1.55, 0);
-    oval(a, 0, -.27, 0, .13, .41, .13, white);
-    oval(a, 0, -.66, 0, .13, .14, .14, dark);
-    soft(a, 0, -.46, 0, .29, .16, .29, 0x1755de);
-    arms.push(a)
-}
+const hero = makeAthlete({T, s, soft, mesh, group, oval, ring})
+let thrownAt = -9
 
 function robot() {
     let a = group()
@@ -103,7 +75,8 @@ function robot() {
     return a
 }
 
-const bots = Array.from({length: 4}, robot), discs = Array.from({length: 6}, () => {
+const gear = kit({T, soft, mesh, group, oval, ring})
+const bots = Array.from({length: 4}, robot), dressed = bots.map(a => gear.dress(a)), discs = Array.from({length: 6}, () => {
         const d = ring(s, 0, 0, 0, .56, 0xffff91);
         mesh(d, new T.CircleGeometry(.49, 28), 0xffae00, 0, 0, 0, false).material.side = T.DoubleSide;
         return d
@@ -113,8 +86,30 @@ const practice = location.search.includes('practice'), demoMode = location.searc
 if (!practice) $('details').hidden = true
 let g = start()
 if (!practice) init(g, Math.floor(Math.random() * 900) + 1)
-const core = ring(s, 0, .1, -6, 1.2, 0xffc234)
-core.visible = !practice
+const coreAt = {x: 0, z: -6}
+const core = practice ? null : makeCore({s, group, mesh, soft, ...coreAt})
+// Clutch paints the lane the robots are watching.
+const watched = mesh(s, new T.PlaneGeometry(6.3, 15), 0xffffff, 0, .035, -1.6, false)
+watched.visible = false
+watched.rotation.x = -Math.PI / 2
+{
+    const tile = document.createElement('canvas'), ink = tile.getContext('2d')
+    tile.width = tile.height = 128
+    ink.fillStyle = '#d9341066'
+    ink.fillRect(0, 0, 128, 128)
+    ink.fillStyle = '#d93410'
+    for (const x of [-128, 0, 128]) {
+        ink.beginPath()
+        for (const [a, b] of [[x, 128], [x + 128, 0], [x + 192, 0], [x + 64, 128]]) ink.lineTo(a, b)
+        ink.fill()
+    }
+    const map = new T.CanvasTexture(tile)
+    map.wrapS = map.wrapT = T.RepeatWrapping
+    map.repeat.set(4, 9.5)
+    map.colorSpace = T.SRGBColorSpace
+    Object.assign(watched.material, {map, transparent: true, opacity: .62, depthWrite: false})
+}
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const beam = bots.map(() => mesh(s, new T.CylinderGeometry(.035, .035, 1, 6), red, 0, 0, 0, false))
 
 const sparks = Array.from({length: 18}, (_, i) => mesh(s, new T.OctahedronGeometry(.15), i % 2 ? 0xffcb26 : 0xffffff, 0, 0, 0, false))
@@ -125,6 +120,7 @@ const incoming = [...bots, null].map(() => {
 })
 const flanker = robot()
 flanker.children[0].material.color.setHex(red)
+gear.dress(flanker).show('Rusher')
 
 function aimBeam(m, b) {
     let p = new T.Vector3(b.x, 1.4, b.z), q = new T.Vector3(g.x, .7, g.z)
@@ -133,14 +129,8 @@ function aimBeam(m, b) {
     m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), q.sub(p).normalize())
 }
 
-const points = document.querySelector('em');
-points.hidden = practice;
-const roundLabel = document.querySelector('strong')
-const statusLabel = document.querySelector('small')
-const hint = document.querySelector('footer')
-const reaction = document.querySelector('#reaction')
-const labels = document.querySelector('#tags')
-let flash = 0
+const hud = makeHud()
+document.body.classList.toggle('free', practice)
 for (let [key, min, max, step] of [['throwSpeed', 20, 90, 1], ['sprint', 7, 25, 1], ['slide', .08, .42, .01], ['peek', .05, .4, .01]]) {
     let l = document.createElement('label');
     l.innerHTML = key + ' <output>' + settings[key] + '</output><input type=range min=' + min + ' max=' + max + ' step=' + step + ' value=' + settings[key] + '>'
@@ -155,7 +145,8 @@ const board = location.search.includes('board'), live = !practice && !demoMode &
 const $id = id => document.getElementById(id)
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('tryout-1') : null
 let crowd = [], latest, clip = [], best = [], mark = 0, lastFrame = -1, lastPacket = 0, until = 0, ctx, current,
-    idle = live, ending = 0
+    idle = live, ending = 0, opened = 0, hover = null, settled = 0
+const STAY = 12000, WAIT = 20000
 try {
     crowd = JSON.parse(localStorage.getItem('court-top') || '[]').filter(x => x.day === day() && names.includes(x.name))
 } catch {
@@ -165,7 +156,11 @@ function scores() {
     $id('ranking').replaceChildren()
     crowd.forEach((x, i) => {
         const li = document.createElement('li');
-        li.textContent = (i + 1) + '   ' + x.name + ' • ' + x.score;
+        for (const text of [(i + 1) + '  ' + x.name, x.score]) {
+            const cell = document.createElement('span');
+            cell.textContent = text;
+            li.append(cell)
+        }
         $id('ranking').append(li)
     })
     if (!crowd.length) $id('ranking').textContent = 'Set the first score'
@@ -184,17 +179,20 @@ function publish() {
 function reset(attract) {
     g = start();
     init(g, 1 + Math.floor(Math.random() * 900));
+    // Put the first robot in its real place, clear of the core, before the court freezes.
+    tick(g, .001);
     idle = attract;
-    g.started = !attract;
+    // The court waits for the first throw, so nobody loses time reading.
+    g.started = false;
+    opened = performance.now();
     clip = [];
     best = [];
     mark = 0;
     lastFrame = -1;
-    flash = 0;
     current = null;
     ending = 0;
-    reaction.textContent = "";
-    reaction.style.opacity = "0"
+    hover = null;
+    hud.clear()
     $id('intro').hidden = !idle;
     $id('card').hidden = true;
     $id('nick').selectedIndex = 0
@@ -241,7 +239,7 @@ if (live) {
     }
     names.forEach(x => $id('nick').add(new Option(x, x)))
     $id('nick').onpointerdown = () => {
-        ending = performance.now() + 12000
+        ending = performance.now() + STAY
     }
     $id('nick').onchange = e => {
         if (current) {
@@ -249,8 +247,8 @@ if (live) {
             publish()
         }
     }
-    $id('again').onclick = () => reset(false)
-    $id('home').onclick = () => reset(true)
+    $id('again').onclick = () => performance.now() > settled && reset(false)
+    $id('home').onclick = () => performance.now() > settled && reset(true)
 }
 
 function attract() {
@@ -268,9 +266,33 @@ function attract() {
     if (g.t > 32) {
         g = start();
         init(g, 4);
-        flash = 0;
         lastFrame = -1
     }
+}
+
+const reasons = {
+    Playmaker: 'You kept the robots guessing.',
+    Sharpshooter: 'You waited, peeked and made it count.',
+    Entry: 'You went in first and kept throwing.'
+}
+
+function showCard() {
+    $id('card').hidden = false
+    $id('outcome').textContent = g.won ? 'You held the core. You are the' : g.core <= 0 ? 'The core went dark. You are the' : 'Time ran out. You are the'
+    $id('role').textContent = g.shots ? current.role : 'Warm up'
+    $id('final').textContent = g.score
+    $id('why').textContent = g.shots ? reasons[current.role] : 'Click a robot to throw. That is all you need to start.'
+    $id('stats').replaceChildren(...[
+        [current.accuracy + '%', 'Throws that hit'],
+        [current.median === null ? '–' : (current.median / 1000).toFixed(1) + ' s', 'Time to hit'],
+        [current.surprises, 'Surprise hits'],
+        [current.habit, 'Habit they caught']
+    ].map(([value, label]) => {
+        const cell = document.createElement('div'), big = document.createElement('b')
+        big.textContent = value;
+        cell.append(big, label);
+        return cell
+    }))
 }
 
 function booth(ms, frameTime) {
@@ -317,18 +339,16 @@ function booth(ms, frameTime) {
         if (!idle) channel?.postMessage({live: frame})
     }
     if (!idle && g.done && !ending) {
-        ending = ms + 4700
+        ending = ms + STAY
+        settled = ms + 700
         current = {...result(g), id: Date.now(), name: 'Guest'}
-        $id('card').hidden = false
-        $id('outcome').textContent = (g.won ? 'Victory' : 'Try again') + '   /   ' + g.score + ' pts'
-        $id('role').textContent = g.shots ? current.role : 'Warm up'
-        $id('stats').textContent = current.accuracy + '% accuracy   •   ' + (current.median === null ? 'No timed hits' : current.median + ' ms median reaction') + '   •   ' + current.surprises + ' surprises'
-        $id('habit').textContent = 'Robot read • ' + current.habit
+        showCard()
         if (g.shots) publish()
         channel?.postMessage({replay: best})
         if (ctx?.state === 'running') tone(ctx, 330, g.won ? 1320 : 165, .48)
     }
-    if (ending && ms >= ending) reset(true)
+    if (ending) $id('left').style.transform = `scaleX(${clamp((ending - ms) / STAY, 0, 1)})`
+    if (ending && ms >= ending || !idle && !g.started && ms - opened > WAIT) reset(true)
 }
 
 function screen(x, y, z) {
@@ -336,56 +356,49 @@ function screen(x, y, z) {
     return [(v.x + 1) * .5, (1 - v.y) * .5]
 }
 
-function input(e) {
-    if (board || demoMode) return
-    if (idle || g.done) {
-        reset(false);
-        return
-    }
-
-    g.started = true
-
-    let q = canvas.getBoundingClientRect(), u = (e.clientX - q.left) / q.width, v = (e.clientY - q.top) / q.height
+/** What the pointer is on: the core, a cover circle, or a robot to throw at. */
+function pick(u, v) {
     const dist = (x, y, z) => {
-        let [a, b] = screen(x, y, z);
+        const [a, b] = screen(x, y, z);
         return Math.hypot((a - u) * 1.778, b - v)
     }
-    if (!practice && !g.claim && g.hits >= 3 && dist(pads[10].x, .62, pads[10].z) < .093) {
-        move(g, 10);
-        g.hold = true;
-        return
-    }
-    // The label is as clickable as the robot below it.
-    const labelled = g.bots.find(b => b.dead <= g.t && dist(b.x, 3.86, b.z) < .061)
-    if (labelled) {
-        fire(g, labelled.x, labelled.z);
-        return
-    }
-    let id = -1, best = .079;
+    const open = !practice && !g.claim && g.hits >= 3
+    if (open && Math.min(dist(coreAt.x, 1.4, coreAt.z), dist(coreAt.x, .4, coreAt.z), dist(pads[10].x, .62, pads[10].z)) < .093) return {core: true, pad: 10}
+    const up = g.bots.filter(b => b.dead <= g.t)
+    let id = -1, near = .079;
     pads.forEach((p, i) => {
-        let d = Math.min(dist(p.x, .57, p.z - .5), dist(p.x, .04, p.z + .33));
-        if (d < best) {
+        const d = Math.min(dist(p.x, .57, p.z - .5), dist(p.x, .04, p.z + .33));
+        if (d < near) {
             id = i;
-            best = d
+            near = d
         }
     })
-    if (id >= 0 && !g.bots.some(b => b.dead <= g.t && dist(b.x, 1.93, b.z) < .073)) {
-        move(g, id);
-        if (g.move) {
-            g.event = 'SPRINT • ' + ['LEFT', 'MIDDLE', 'RIGHT'][pads[id].lane];
-            g.marker = id;
-            g.markerEnd = g.t + 1.2
-        }
-        g.hold = true;
-        return
-    }
-    let b = g.bots.filter(b => b.dead <= g.t).sort((a, b) => dist(a.x, 1.93, a.z) - dist(b.x, 1.93, b.z))[0]
-    if (!b) return
-    let [tx, ty] = screen(b.x, 1.93, b.z)
+    if (id >= 0 && !up.some(b => dist(b.x, 1.93, b.z) < .073)) return {pad: id}
+    const b = up.sort((a, b) => dist(a.x, 1.93, a.z) - dist(b.x, 1.93, b.z))[0]
+    if (!b) return {}
+    const [tx, ty] = screen(b.x, 1.93, b.z)
     let dx = (u - tx) / (screen(b.x + 1, 1.93, b.z)[0] - tx)
-    if (ctx?.state === "running" && g.t >= g.lock) tone(ctx, 720, 190, .1)
     if (g.hits < 3 && Math.abs(dx) < 1.7) dx *= .34
-    fire(g, b.x + dx, b.z + (Math.abs(ty - v) > .085 ? 4 : 0))
+    return {bot: g.bots.indexOf(b), x: b.x + dx, z: b.z + (Math.abs(ty - v) > .085 ? 4 : 0), near: dist(b.x, 1.93, b.z) < .11}
+}
+
+const spot = e => {
+    const q = canvas.getBoundingClientRect();
+    return [(e.clientX - q.left) / q.width, (e.clientY - q.top) / q.height]
+}
+
+function input(e) {
+    if (board || demoMode || idle || g.done) return
+    const at = pick(...spot(e))
+    if (at.pad !== undefined) {
+        g.started = true;
+        move(g, at.pad);
+        g.hold = true
+    } else if (at.bot !== undefined) {
+        g.started = true;
+        if (ctx?.state === 'running' && g.t >= g.lock) tone(ctx, 720, 190, .1)
+        fire(g, at.x, at.z)
+    }
 }
 
 canvas.onpointerdown = e => {
@@ -394,12 +407,62 @@ canvas.onpointerdown = e => {
 }
 onpointerup = onblur = onpointercancel = () => g.hold = false
 canvas.onpointermove = e => {
-    if (g.hold && e.buttons && g.peek > .8 && g.t > g.lock) {
-        let q = canvas.getBoundingClientRect();
-        if ((e.clientY - q.top) / q.height < .46) input(e)
-    }
+    const [u, v] = spot(e)
+    hover = live && !idle && !g.done && e.pointerType !== 'touch' ? [u, v] : null
+    if (g.hold && e.buttons && g.peek > .8 && g.t > g.lock && v < .46) input(e)
 }
+canvas.onpointerleave = () => hover = null
 let last = 0, slowFrames = 0, reduced = false
+
+/** Everything the player reads, plus the marks that point at the thing it names. */
+function guide(t, dt) {
+    const show = !idle && !g.done
+    document.body.classList.toggle('start', idle)
+    document.body.classList.toggle('over', live && !!g.done && !idle)
+    const line = board ? watching(g) : show ? coach(g) : {}
+    if (show || board) {
+        hud.plate(g, line)
+        hud.stake(g)
+        hud.score(g)
+        // A blocked throw is only news while cover is still new.
+        if (g.event && (g.event !== 'BLOCKED' || g.stage === 0)) hud.impact(g.event, g.score, t)
+    }
+    g.event = ''
+    hud.fade(t)
+
+    const [above, tone] = line.core ? [[coreAt.x, 3.6, coreAt.z], '#ffc83d']
+        : line.bot >= 0 && g.bots[line.bot]?.dead <= t ? [[g.bots[line.bot].x, guarded(g, g.bots[line.bot]) || attacking(g, g.bots[line.bot]) ? 4.3 : 3.4, g.bots[line.bot].z], '#fffaf0']
+            : line.pad >= 0 ? [[pads[line.pad].x, 1.35, pads[line.pad].z], line.urgent ? '#ff5a36' : '#4df5d5']
+                : line.self && !g.move ? [[pads[g.pad].x, .35, pads[g.pad].z + .7], '#4df5d5'] : []
+    hud.point(show && !board && above ? screen(...above) : null, tone)
+    hud.gadgets(line.gadgets && [3, 4, 5].map(i => screen(pads[i].x, 1.75, pads[i].z)))
+
+    // Circles stay quiet until moving is the thing to do.
+    const over = hover && show ? pick(...hover) : {}
+    canvas.style.cursor = over.pad !== undefined ? 'pointer' : 'crosshair'
+    // Before the first hit, show faintly where you can go. After that, only when it matters.
+    const first = g.t < 8 && !g.hits
+    covers.forEach((m, i) => {
+        const here = i === g.pad && !g.move, called = i === line.pad || line.gadgets && i > 2 && i < 6
+        const loud = called || over.pad === i || g.move?.id === i || line.id === 'dodge' || line.id === 'move' || line.id === 'switch' && pads[i].lane !== g.watch
+        m.material.transparent = true
+        m.material.color.setHex(here ? g.warning ? red : white : teal)
+        m.material.opacity = here || loud ? 1 : first ? .3 : 0
+        m.scale.setScalar(called && !calm ? 1.12 + .12 * Math.sin(t * 9) : over.pad === i ? 1.12 : 1)
+    })
+
+    // Once captured, the core makes room for the robots behind it.
+    core.root.scale.setScalar(T.MathUtils.damp(core.root.scale.x, g.claim ? .72 : .85, 5, dt))
+    core.root.position.y = T.MathUtils.damp(core.root.position.y, g.claim ? .75 : 0, 5, dt)
+    watched.visible = g.stage === 2 && !g.done
+    watched.position.x = (g.watch - 1) * 6.6
+    core.update(t, dt, {
+        state: g.stage && g.core <= 0 ? 'lost' : g.claim ? 'held' : g.hits >= 3 ? 'open' : 'locked',
+        power: g.core,
+        shake: g.claim && g.hitAt ? t - g.hitAt : -1
+    })
+    document.body.classList.toggle('hurt', show && t - g.hitAt < .45)
+}
 
 function draw(ms) {
     let dt = last ? Math.max(0, Math.min(1, (ms - last) / 1000)) : 0;
@@ -424,29 +487,19 @@ function draw(ms) {
         g.freeze = ms + 48;
         if (ctx?.state === "running" && !idle) tone(ctx, 570, 1110)
     }
-    let kick = age < .2 ? Math.cos(age * 25) * (.2 - age) : 0
+    let kick = !calm && age < .2 ? Math.cos(age * 25) * (.2 - age) : 0
     c.position.set(g.x * .18, 6.95 + kick * .5, 13.4 + g.z * .18 + kick)
     c.lookAt(g.x * .18, .87, -2.2 + g.z * .12)
     c.updateMatrixWorld()
-    hero.position.set(g.x, 0, g.z)
-    sash.rotation.z = .2 + .19 * Math.sin(t * 7)
-    sash.rotation.y = .36 + .3 * Math.sin(t * 6)
-    body.rotation.y = .12 * Math.sin(t * 3) + .42 * g.peek
-
-    const rise = g.move && !g.slide || g.lock > t && !(g.hurt > t) ? 1 : g.slide ? 0 : g.peek, crouch = 1 - rise
-    if (g.peek > .8) g.peeked = true
-    body.position.set(.12 * g.peek, -.48 * crouch, .29 * crouch)
-    body.rotation.x = -.68 * crouch
-    body.rotation.z = g.slide ? .56 : -.09 * g.peek
-    body.position.z += 1.12 * crouch
-    body.position.y += .05 * crouch
-    legs.forEach((l, i) => {
-        let run = g.move && !g.slide ? (i ? 1 : -1) * Math.sin(t * 26) * .78 : 0
-        l.position.z = .53 * crouch;
-        l.position.y = .1 + .88 * Math.cos(crouch * 1.13)
-        l.rotation.x = 1.13 * crouch + run
-        l.knee.rotation.x = -2.26 * crouch
-        arms[i].rotation.x = i && g.lock > t ? 1.6 : .86 * crouch - run
+    hero.root.position.set(g.x, 0, g.z)
+    if (t < thrownAt) thrownAt = -9
+    for (const d of g.discs) thrownAt = Math.max(thrownAt, d.t)
+    const to = g.move && pads[g.move.id]
+    hero.pose({
+        t, dt, peek: g.peek, moving: !!g.move, sliding: !!g.slide,
+        dx: to ? to.x - g.move.x : 0, dz: to ? to.z - g.move.z : -1,
+        throwAge: t - thrownAt, hurtAge: g.hitAt && t >= g.hitAt ? t - g.hitAt : 99,
+        won: !!g.done && !!g.won, lost: !!g.done && !g.won
     })
     sparks.forEach((m, i) => {
         m.visible = age < .46
@@ -464,11 +517,10 @@ function draw(ms) {
         let f = clamp(g.remaining / .66, 0, 1)
         incoming[4].position.set(g.x + (x - g.x) * f, 1 + 2 * f, g.z - 2 * f)
     }
-    covers.forEach((m, i) => m.material.color.setHex(i === g.pad ? g.warning ? red : white : teal))
-    let tags = ''
     bots.forEach((a, i) => {
         let b = g.bots[i];
         a.visible = !!b && b.dead <= t;
+        if (!a.visible) hud.robot(i, null, {})
         beam[i].visible = !!b && a.visible && b.next - t < .65 && !g.done
         if (beam[i].visible) aimBeam(beam[i], b)
         incoming[i].visible = beam[i].visible
@@ -494,35 +546,14 @@ function draw(ms) {
         a.rotation.y = -.24 * Math.sin(t * 1.1 + i)
         for (const j of [4, 8]) a.children[j].rotation.z = (j === 4 ? -1 : 1) * (.32 + .32 * Math.sin(t * 6 + i))
         for (const j of [3, 7]) a.children[j].scale.y = b.next - t < .65 ? .39 : 1
-        let caption = !practice && guarded(g, b) ? 'CHANGE LANES' : b.kind || 'CLICK'
-        if (!practice && !g.shots) caption = 'CLICK'
-        if (g.stage === 2) caption += ' ' + b.hp
-
         a.position.set(b.x, .22 + .1 * Math.sin(t * 5 + i), b.z);
-        let [u, v] = screen(b.x, 3.38, b.z)
-        tags += '<i style="left:' + u * 100 + '%;top:' + v * 100 + '%;background:' + (b.next - t < .75 ? '#ffb087' : 'white') + '">' + (b.next - t < .75 ? (g.warning ? 'MOVE' : g.hold ? 'RELEASE' : 'INCOMING') : caption) + '</i>'
+        const attack = !g.done && attacking(g, b)
+        dressed[i].show(b.kind, {guarding: !practice && guarded(g, b), charge: attack ? clamp(1 - (b.next - t) / .65, 0, 1) : 0, t})
+        hud.robot(i, g.done || idle ? null : screen(b.x, 3.3, b.z), {
+            attack, guarded: !practice && guarded(g, b), charges: g.stage === 2 ? b.hp : 0
+        })
     })
-    if (!practice && !g.done) {
-        let [x, y] = screen(0, .3, -6)
-        tags += '<i style="left:' + x * 100 + '%;top:' + y * 100 + '%;background:#ffe587">' + (g.stage === 0 && !g.claim ? 'HITS ' + Math.min(3, g.hits) + '/3' : 'CORE ' + g.core + '%') + '</i>'
-    }
-    if (g.warning && !g.done) {
-        const [x, y] = screen(g.x, 2.3, g.z)
-        tags += '<i style="left:' + x * 100 + '%;top:' + y * 100 + '%;background:#ff673a;color:white">MOVE • ' + g.remaining.toFixed(1) + '</i>'
-    }
-    if (!practice && g.shots && !g.gear) for (const i of [3, 4, 5]) {
-        const [u, v] = screen(pads[i].x, 1.7, pads[i].z)
-        tags += '<i style="left:' + u * 100 + '%;top:' + v * 100 + '%;background:#8bffea">' + ['SHIELD', 'DECOY', 'BOUNCE'][i - 3] + '</i>'
-    }
-    if (t < g.markerEnd) {
-        const p = pads[g.marker], [x, y] = screen(p.x, .25, p.z + .45)
-        tags += '<i style="left:' + x * 100 + '%;top:' + y * 100 + '%;background:#65ffdc">▼</i>'
-    }
-    if (!practice && !g.claim && g.hits >= 3) {
-        const p = pads[10], [x, y] = screen(p.x, .68, p.z)
-        tags += '<i style="left:' + x * 100 + '%;top:' + y * 100 + '%;background:#ffe35e">CORE ▼</i>'
-    }
-    labels.innerHTML = tags
+    if (!practice) guide(t, dt)
     discs.forEach((m, i) => {
         let d = g.discs[i];
         m.visible = !!d;
@@ -541,45 +572,6 @@ function draw(ms) {
         boom.scale.setScalar(.35 + 5 * (t - a.t))
     }
     if (g.event && ctx?.state === "running" && !idle && ["TAGGED", "FLANKED"].includes(g.event)) tone(ctx, 180, 70, .21)
-    if (g.event) {
-        reaction.textContent = g.event;
-        g.event = '';
-        flash = t + .51
-    }
-    reaction.style.opacity = String(clamp((flash - t) * 5, 0, 1))
-    roundLabel.textContent = 'OPEN PRACTICE';
-    statusLabel.textContent = g.slide ? 'SLIDE' : g.move ? 'SPRINT' : g.peek > .8 ? 'STEADY' : 'COVER'
-    hint.textContent = !g.shots ? 'Click the robot to throw' : g.pad === 1 && !g.move ? 'Click mint cover to sprint' : 'Hold cover and drag to aim   /   Release to duck'
-    if (!practice) {
-        const stage = ['BREAK IN', 'HOLD THE CORE', 'CLUTCH'][g.stage]
-        roundLabel.textContent = stage + '   /   ' + Math.max(0, Math.ceil([40, 90, 135][g.stage] - t)) + 's';
-        points.textContent = String(g.score).padStart(4, '0')
-        statusLabel.textContent = g.expose > t ? 'Revealed' : g.peek > .8 ? 'Steady' : g.slide ? 'Slide' : g.move ? 'Sprint' : g.gear || 'Round ' + (g.stage + 1) + ' / 3'
-        let goal = 'Protect the core'
-        if (!g.stage) goal = !g.hits ? "Click the robot or its name" : !g.gear ? "Click mint to sprint" : !g.peeked ? "Hold cover to peek" : !g.claim ? "3 hits + reach gold" : "Hit robots to defend the core"
-        if (!g.stage && g.hits >= 3 && !g.claim) goal = 'Click CORE ▼ to capture'
-        if (g.stage === 1) goal = 'Hit robots to restore core power'
-        if (g.stage === 2) goal = (g.reads.at(-1)?.time > t - 3 ? 'NEW READ   /   ' : '') + g.tell + '   /   Next read ' + Math.ceil(g.nextRead - t) + 's'
-        if (g.stage === 2 && g.trapReady) goal = 'Watching ' + ['left', 'middle', 'right'][g.watch] + ' • Hit from another lane +150'
-        if (g.stage === 2 && !g.trapReady && g.nextRead - t < 4 && t < 130) goal = 'Repeat a lane to fool them • Read in ' + Math.ceil(g.nextRead - t)
-        if (g.stage === 1 && t > 82) goal = 'Throw from one lane • Switch at Clutch'
-        if (g.rewardUntil > t) goal = 'Fooled them! +150 • Slower attacks'
-        if (g.hold) goal = 'Drag to throw • Release to duck'
-        if (beam.some(m => m.visible) && !g.stage) goal = g.hold ? 'Release to duck' : 'Stay behind cover'
-        if (g.move) goal = 'Sprint • Hold to peek on arrival'
-        if (g.warning) goal = 'Move to new cover'
-
-        hint.textContent = g.done ? (g.won ? 'MATCH WON' : 'TEAM LOST') + '   •   ' + g.hits + ' hits   /   ' + g.surprise + ' surprises   •   Click to restart' : goal
-        core.material.color.setHex(g.core < 30 ? red : 0xffc234)
-        if (g.done) {
-            reaction.textContent = g.won ? 'VICTORY' : 'TRY AGAIN';
-            reaction.style.opacity = '1'
-        }
-    }
-    if (g.penaltyUntil > t && !g.done) {
-        reaction.textContent = g.penalty;
-        reaction.style.opacity = '1'
-    }
     covers.forEach((ring, i) => {
         const p = pads[i], fade = p.z > g.z + .55 && Math.abs(p.x - g.x) < 1.94 && p.z - g.z < 5
         for (const m of ring.parent.children) if (m.name !== "ambient" && m !== ring && m.material.transparent !== fade) {
@@ -589,11 +581,6 @@ function draw(ms) {
             m.material.needsUpdate = true
         }
     })
-    if (idle) {
-        roundLabel.textContent = 'DEMO'
-        statusLabel.textContent = 'Play to start'
-        hint.textContent = ''
-    }
     react(t, g.discs, g.bots, impact)
     if (ctx?.state === 'running' && !idle && !g.done) {
         if (g.move && !g.slide && t > (g.stepAt || 0)) {
@@ -613,6 +600,13 @@ function draw(ms) {
 
 requestAnimationFrame(draw)
 
+/** Where things are on screen, 0 to 1, for the scripted player. */
+window.readScene = () => ({
+    t: g.t, pad: g.pad, stage: g.stage, hold: !!g.hold, peek: g.peek, warning: !!g.warning, claim: !!g.claim, hits: g.hits,
+    trapReady: !!g.trapReady, watch: g.watch, done: !!g.done, started: !!g.started, idle, line: g.coach?.line?.id, target: g.coach?.line?.pad ?? -1,
+    bots: g.bots.map(b => ({up: b.dead <= g.t, kind: b.kind, guarded: guarded(g, b), attack: attacking(g, b), at: screen(b.x, 1.93, b.z)})),
+    pads: pads.map(p => screen(p.x, .3, p.z)), core: screen(coreAt.x, 1.4, coreAt.z)
+})
 window.readTrial = () => [g.t, g.pad, g.hits, g.shots, g.peek, g.stage, g.core, g.score, g.won, g.tell, g.reads, g.traps, g.downs, g.done, g.breaks]
 // Deterministic input exercise for recording and regression checks.
 if (demoMode) {
