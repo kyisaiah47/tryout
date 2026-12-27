@@ -47,5 +47,6 @@ for (let [id, name] of [[3, 'Shield'], [4, 'Decoy'], [5, 'Bounce']]) {
     move(a, id);
     assert.equal(a.gear, name)
 }
-assert.ok(guarded({...clean, t: 5}, {kind: 'Shield', x: 0}))
+assert.equal(guarded({...clean, t: 5}, {kind: 'Shield', x: 0}), false)
+assert.ok(guarded({...clean, hits: 1, t: 5}, {kind: 'Shield', x: 0}))
 console.log('Phases, idle loss, new match, lane gadgets and frontal shield passed')

@@ -1,3 +1,4 @@
+import {take, rank, result, day, names, tone} from './booth.js'
 import {decor} from './court.js'
 import {init, guarded} from './match.js'
 import * as T from 'three'
@@ -44,7 +45,7 @@ const ring = (p, x, y, z, w, k) => {
     return a
 }
 const dark = 0x203248, white = 0xf5f7fa, teal = 0x04ebd2, red = 0xff472f
-const {soft, barrier} = decor({s, mesh, group, oval, sun, ring})
+const {soft, barrier, react} = decor({s, mesh, group, oval, sun, ring})
 const covers = pads.map(barrier)
 let hero = group(), body = group(hero)
 const coral = 0xff531c
@@ -150,23 +151,210 @@ for (let [key, min, max, step] of [['throwSpeed', 20, 90, 1], ['sprint', 7, 25, 
     $('details').append(l)
 }
 
+const board = location.search.includes('board'), live = !practice && !demoMode && !board
+const $id = id => document.getElementById(id)
+const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('tryout-1') : null
+let crowd = [], latest, clip = [], best = [], mark = 0, lastFrame = -1, lastPacket = 0, until = 0, ctx, current,
+    idle = live, ending = 0
+try {
+    crowd = JSON.parse(localStorage.getItem('court-top') || '[]').filter(x => x.day === day() && names.includes(x.name))
+} catch {
+}
+
+function scores() {
+    $id('ranking').replaceChildren()
+    crowd.forEach((x, i) => {
+        const li = document.createElement('li');
+        li.textContent = (i + 1) + '   ' + x.name + ' • ' + x.score;
+        $id('ranking').append(li)
+    })
+    if (!crowd.length) $id('ranking').textContent = 'Set the first score'
+}
+
+function publish() {
+    crowd = rank(crowd, current);
+    scores()
+    try {
+        localStorage.setItem('court-top', JSON.stringify(crowd))
+    } catch {
+    }
+    channel?.postMessage({crowd})
+}
+
+function reset(attract) {
+    g = start();
+    init(g, 1 + Math.floor(Math.random() * 900));
+    idle = attract;
+    g.started = !attract;
+    clip = [];
+    best = [];
+    mark = 0;
+    lastFrame = -1;
+    flash = 0;
+    current = null;
+    ending = 0;
+    reaction.textContent = "";
+    reaction.style.opacity = "0"
+    $id('intro').hidden = !idle;
+    $id('card').hidden = true;
+    $id('nick').selectedIndex = 0
+}
+
+if (channel) channel.onmessage = ({data}) => {
+    if (board) {
+        if (data.crowd) {
+            crowd = data.crowd;
+            scores()
+        }
+        if (data.live) {
+            if (data.live.t < .5) {
+                until = 0;
+                best = []
+            }
+            latest = data.live;
+            lastPacket = performance.now()
+        }
+        if (data.replay?.length) {
+            best = data.replay;
+            until = -1
+        }
+    } else if (live && data.request) channel.postMessage({crowd, replay: best})
+}
+if (board) {
+    document.body.classList.add('wall');
+    scores();
+    channel?.postMessage({request: true})
+}
+if (live) {
+    $id('intro').hidden = false
+    $id('play').onclick = () => reset(false)
+    $id('wall').onclick = () => window.open('?board', 'tryoutRanking', 'popup,width=1200,height=740')
+    $id('sound').onclick = async () => {
+        if (!ctx) ctx = new AudioContext(); else if (ctx.state === 'running') {
+            await ctx.suspend();
+            $id('sound').textContent = 'Sound off';
+            return
+        }
+        await ctx.resume();
+        tone(ctx, 440, 880);
+        $id('sound').textContent = 'Sound on'
+    }
+    names.forEach(x => $id('nick').add(new Option(x, x)))
+    $id('nick').onpointerdown = () => {
+        ending = performance.now() + 12000
+    }
+    $id('nick').onchange = e => {
+        if (current) {
+            current.name = e.target.value;
+            publish()
+        }
+    }
+    $id('again').onclick = () => reset(false)
+    $id('home').onclick = () => reset(true)
+}
+
+function attract() {
+    if (!g.preview) g.preview = {step: 0, run: 2, shot: 1.1}
+    const a = g.preview
+    if (g.t >= a.run) {
+        move(g, [3, 10, 11, 7, 4, 6][a.step++ % 6]);
+        a.run = g.t + 3
+    }
+    if (g.t >= a.shot) {
+        const b = g.bots.find(b => b.dead <= g.t);
+        if (b) fire(g, b.x, b.z);
+        a.shot = g.t + 1.4
+    }
+    if (g.t > 32) {
+        g = start();
+        init(g, 4);
+        flash = 0;
+        lastFrame = -1
+    }
+}
+
+function booth(ms, frameTime) {
+    if (board) {
+        if (best.length && (until === -1 || (ms - lastPacket > 12000 && ms - until > 16000))) until = ms + best.length * 85
+        if (ms < until) {
+            g = best[Math.max(0, best.length - Math.ceil((until - ms) / 85))];
+            $id('feed').textContent = 'Best move • Replay'
+        } else if (latest && ms - lastPacket < 1100) {
+            g = latest;
+            $id('feed').textContent = 'Live court'
+        } else {
+            if (!g.preview) {
+                g = start();
+                init(g, 4)
+            }
+            attract();
+            tick(g, frameTime);
+            $id('feed').textContent = 'Exhibition'
+        }
+        if (crowd[0] && crowd[0].day !== day()) {
+            crowd = [];
+            scores()
+        }
+        return
+    }
+    if (!live) return
+    if (idle) attract()
+    if (g.t - lastFrame >= .064) {
+        lastFrame = g.t;
+        const frame = take(g)
+        if (!idle) {
+            clip.push(frame);
+            if (clip.length > 55) clip.shift()
+            if (g.highlight > mark) {
+                best = clip.slice();
+                mark = g.highlight;
+                g.after = 9
+            } else if (g.after > 0) {
+                best.push(frame);
+                g.after--
+            }
+        }
+        if (!idle) channel?.postMessage({live: frame})
+    }
+    if (!idle && g.done && !ending) {
+        ending = ms + 4700
+        current = {...result(g), id: Date.now(), name: 'Guest'}
+        $id('card').hidden = false
+        $id('outcome').textContent = (g.won ? 'Victory' : 'Try again') + '   /   ' + g.score + ' pts'
+        $id('role').textContent = g.shots ? current.role : 'Warm up'
+        $id('stats').textContent = current.accuracy + '% accuracy   •   ' + (current.median === null ? 'No timed hits' : current.median + ' ms median reaction') + '   •   ' + current.surprises + ' surprises'
+        $id('habit').textContent = 'Robot read • ' + current.habit
+        if (g.shots) publish()
+        channel?.postMessage({replay: best})
+        if (ctx?.state === 'running') tone(ctx, 330, g.won ? 1320 : 165, .48)
+    }
+    if (ending && ms >= ending) reset(true)
+}
+
 function screen(x, y, z) {
     let v = new T.Vector3(x, y, z).project(c);
     return [(v.x + 1) * .5, (1 - v.y) * .5]
 }
 
 function input(e) {
-    if (g.done) {
-        g = start();
-        init(g, Math.floor(Math.random() * 900) + 1);
+    if (board || demoMode) return
+    if (idle || g.done) {
+        reset(false);
         return
     }
+
     g.started = true
 
     let q = canvas.getBoundingClientRect(), u = (e.clientX - q.left) / q.width, v = (e.clientY - q.top) / q.height
     const dist = (x, y, z) => {
         let [a, b] = screen(x, y, z);
         return Math.hypot((a - u) * 1.778, b - v)
+    }
+    // The label is as clickable as the robot below it.
+    const labelled = g.bots.find(b => b.dead <= g.t && dist(b.x, 3.86, b.z) < .061)
+    if (labelled) {
+        fire(g, labelled.x, labelled.z);
+        return
     }
     let id = -1, best = .079;
     pads.forEach((p, i) => {
@@ -178,13 +366,20 @@ function input(e) {
     })
     if (id >= 0 && !g.bots.some(b => b.dead <= g.t && dist(b.x, 1.93, b.z) < .073)) {
         move(g, id);
+        if (g.move) {
+            g.event = 'SPRINT • ' + ['LEFT', 'MIDDLE', 'RIGHT'][pads[id].lane];
+            g.marker = id;
+            g.markerEnd = g.t + 1.2
+        }
         g.hold = true;
         return
     }
-    let b = g.bots.filter(b => b.dead <= g.t).sort((a, b) => dist(a.x, 1.5, a.z) - dist(b.x, 1.93, b.z))[0]
+    let b = g.bots.filter(b => b.dead <= g.t).sort((a, b) => dist(a.x, 1.93, a.z) - dist(b.x, 1.93, b.z))[0]
     if (!b) return
     let [tx, ty] = screen(b.x, 1.93, b.z)
     let dx = (u - tx) / (screen(b.x + 1, 1.93, b.z)[0] - tx)
+    if (ctx?.state === "running" && g.t >= g.lock) tone(ctx, 720, 190, .1)
+    if (g.hits < 3 && Math.abs(dx) < 1.7) dx *= .34
     fire(g, b.x + dx, b.z + (Math.abs(ty - v) > .085 ? 4 : 0))
 }
 
@@ -199,16 +394,30 @@ canvas.onpointermove = e => {
         if ((e.clientY - q.top) / q.height < .46) input(e)
     }
 }
-let last = 0
+let last = 0, slowFrames = 0, reduced = false
 
 function draw(ms) {
-    let dt = Math.min(.06, (ms - last) / 1000);
+    let dt = last ? Math.max(0, Math.min(1, (ms - last) / 1000)) : 0;
+    if (!reduced && !document.hidden) {
+        slowFrames = dt > .045 ? slowFrames + 1 : Math.max(0, slowFrames - 1)
+        if (slowFrames >= 10) {
+            reduced = true;
+            r.setSize(1120, 630, false);
+            sun.shadow.mapSize.set(1024, 1024);
+            sun.shadow.map?.dispose();
+            sun.shadow.map = null
+        }
+    }
     last = ms;
-    if (ms >= (g.freeze || 0)) tick(g, practice || g.started ? dt : 0)
+    if (!board && ms >= (g.freeze || 0) && (practice || g.started || idle)) {
+        for (let left = dt; left > 0; left -= 1 / 60) tick(g, Math.min(1 / 60, left))
+    }
+    booth(ms, dt)
     let t = g.t, impact = g.burst, age = impact ? t - impact.t : 99
     if (impact && g.lastImpact !== impact) {
         g.lastImpact = impact;
-        g.freeze = ms + 48
+        g.freeze = ms + 48;
+        if (ctx?.state === "running" && !idle) tone(ctx, 570, 1110)
     }
     let kick = age < .2 ? Math.cos(age * 25) * (.2 - age) : 0
     c.position.set(g.x * .18, 6.95 + kick * .5, 13.4 + g.z * .18 + kick)
@@ -280,7 +489,7 @@ function draw(ms) {
         a.rotation.y = -.24 * Math.sin(t * 1.1 + i)
         for (const j of [4, 8]) a.children[j].rotation.z = (j === 4 ? -1 : 1) * (.32 + .32 * Math.sin(t * 6 + i))
         for (const j of [3, 7]) a.children[j].scale.y = b.next - t < .65 ? .39 : 1
-        let caption = !practice && guarded(g, b) ? 'FLANK' : b.kind || 'CLICK'
+        let caption = !practice && guarded(g, b) ? 'CHANGE LANES' : b.kind || 'CLICK'
         if (!practice && !g.shots) caption = 'CLICK'
         if (g.stage === 2) caption += ' ' + b.hp
 
@@ -300,6 +509,10 @@ function draw(ms) {
         const [u, v] = screen(pads[i].x, 1.7, pads[i].z)
         tags += '<i style="left:' + u * 100 + '%;top:' + v * 100 + '%;background:#8bffea">' + ['SHIELD', 'DECOY', 'BOUNCE'][i - 3] + '</i>'
     }
+    if (t < g.markerEnd) {
+        const p = pads[g.marker], [x, y] = screen(p.x, .25, p.z + .45)
+        tags += '<i style="left:' + x * 100 + '%;top:' + y * 100 + '%;background:#65ffdc">▼</i>'
+    }
     labels.innerHTML = tags
     discs.forEach((m, i) => {
         let d = g.discs[i];
@@ -318,6 +531,7 @@ function draw(ms) {
         boom.rotation.x = 0;
         boom.scale.setScalar(.35 + 5 * (t - a.t))
     }
+    if (g.event && ctx?.state === "running" && !idle && ["TAGGED", "FLANKED"].includes(g.event)) tone(ctx, 180, 70, .21)
     if (g.event) {
         reaction.textContent = g.event;
         g.event = '';
@@ -331,13 +545,17 @@ function draw(ms) {
         const stage = ['BREAK IN', 'HOLD THE CORE', 'CLUTCH'][g.stage]
         roundLabel.textContent = stage + '   /   ' + Math.max(0, Math.ceil([40, 90, 135][g.stage] - t)) + 's';
         points.textContent = String(g.score).padStart(4, '0')
-        statusLabel.textContent = g.expose > t ? 'Revealed' : g.peek > .8 ? 'Steady' : g.slide ? 'Slide' : g.gear || 'Round ' + (g.stage + 1) + ' / 3'
+        statusLabel.textContent = g.expose > t ? 'Revealed' : g.peek > .8 ? 'Steady' : g.slide ? 'Slide' : g.move ? 'Sprint' : g.gear || 'Round ' + (g.stage + 1) + ' / 3'
         let goal = 'Protect the core'
-        if (!g.stage) goal = !g.shots ? "Click robot to throw" : !g.gear ? "Click mint to sprint" : !g.peeked ? "Hold cover to peek" : !g.claim ? "3 hits + reach gold" : "Defend the ring"
+        if (!g.stage) goal = !g.hits ? "Click the robot or its name" : !g.gear ? "Click mint to sprint" : !g.peeked ? "Hold cover to peek" : !g.claim ? "3 hits + reach gold" : "Defend the ring"
         if (g.stage === 2) goal = (g.reads.at(-1)?.time > t - 3 ? 'NEW READ   /   ' : '') + g.tell + '   /   Next read ' + Math.ceil(g.nextRead - t) + 's'
-        if (g.stage === 2 && g.nextRead - t < 1.8) goal = 'Switch lanes in ' + Math.ceil(g.nextRead - t)
+        if (g.stage === 2 && g.trapReady) goal = 'Watching ' + ['left', 'middle', 'right'][g.watch] + ' • Hit from another lane +150'
+        if (g.stage === 2 && !g.trapReady && g.nextRead - t < 4 && t < 130) goal = 'Repeat a lane to fool them • Read in ' + Math.ceil(g.nextRead - t)
+        if (g.stage === 1 && t > 82) goal = 'Throw from one lane • Switch at Clutch'
+        if (g.rewardUntil > t) goal = 'Fooled them! +150 • Slower attacks'
         if (g.hold) goal = 'Drag to throw • Release to duck'
         if (beam.some(m => m.visible) && !g.stage) goal = g.hold ? 'Release to duck' : 'Stay behind cover'
+        if (g.move) goal = 'Sprint • Hold to peek on arrival'
         if (g.warning) goal = 'Move to new cover'
 
         hint.textContent = g.done ? (g.won ? 'MATCH WON' : 'TEAM LOST') + '   •   ' + g.hits + ' hits   /   ' + g.surprise + ' surprises   •   Click to restart' : goal
@@ -360,6 +578,19 @@ function draw(ms) {
             m.material.needsUpdate = true
         }
     })
+    react(t, g.discs, g.bots, impact)
+    if (ctx?.state === 'running' && !idle && !g.done) {
+        if (g.move && !g.slide && t > (g.stepAt || 0)) {
+            tone(ctx, 130, 45, .078);
+            g.stepAt = t + .22
+        }
+        if (g.warning && !g.warned) tone(ctx, 370, 680, .22)
+        g.warned = g.warning
+        for (const b of g.bots) if (b.dead <= t && b.next - t < .65 && b.called !== b.next) {
+            tone(ctx, 480, 145, .19);
+            b.called = b.next
+        }
+    }
     r.render(s, c);
     requestAnimationFrame(draw)
 }

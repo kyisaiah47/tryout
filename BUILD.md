@@ -56,3 +56,10 @@ The two browser demo policies use the same seed and directly call gameplay funct
 
 ## First rooftop art
 WebStorm formatted court.js and main.js. Local Three.js geometry and a canvas-painted court, sign and horizon keep the build offline. The grey recordings show two complete scripted wins on seed 7, entry 13,418 with 104/112 hits and precision 13,702 with 75/80. The separate 20-second clip shows the newer art. No human playtest results are claimed.
+
+## Booth pass
+Added a local board, snapshots, auto play, synthesized cues and a score card. An early scripted pointer match ended at 13,866 and a second window received that score. In a separate stationary run, 8,209 appeared in both windows and the main screen returned to zero within 4.7 seconds. A second-window observer saw live play but missed the replay while backgrounded. The replay now starts on the first rendered frame and returns between exhibitions. A live match interrupts it. A call-sign selection temporarily extends the result screen.
+
+An independent ten-second agent test understood three hits and moving but made zero hits. The match clock advanced only one second. The render loop had discarded elapsed time above 60 ms per frame. Now catch up in small physics steps, lower resolution on sustained slow frames, and accept clicks on target labels. Opening throws get aim assistance, armor waits for the first hit, and a sprint marks the destination. A bait now belongs to the lane and prediction at release, so changing lanes during disc travel cannot steal points. The WebStorm formatter and its test reporter ran again. Node ran the new checks and all 30 state resets. The sound toggle produced a peak amplitude of 0.0723 in an offline 48 kHz audio buffer. No listening test.
+
+The current scripted results in evidence/styles.txt use policies 0 to 5 in proof.js order. Columns are wins, mean points, tags taken, hits, seconds, baits, reads. Same 30 seeds as above. No claim about the skill distribution of real visitors.

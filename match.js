@@ -74,7 +74,7 @@ export function learn(g, x, z) {
 }
 
 export function guarded(g, b) {
-    return g.t > 2 && b.kind === 'Shield' && g.gear !== 'Bounce' && Math.abs(g.x - b.x) < 3.6 && g.t % 4 < 3
+    return (g.hits > 0 || g.stage > 0) && g.t > 2 && b.kind === 'Shield' && g.gear !== 'Bounce' && Math.abs(g.x - b.x) < 3.6 && g.t % 4 < 3
 }
 
 function predict(g) {
@@ -105,17 +105,21 @@ export function hit(g, b, a) {
     }
     if (b.kind === 'Captain') g.clumsy = g.t + 4
     if (b.kind === 'Spotter') g.expose = 0
-    let surprise = g.adapt && g.stage === 2 && lane(g) !== g.watch && g.pad !== g.spot
+    let surprise = g.adapt && g.stage === 2 && pads[a.pad ?? g.pad].lane !== g.watch && (a.pad ?? g.pad) !== g.spot && (a.read ?? g.reads.length) === g.reads.length
     if (surprise) g.surprise++
     let fooled = surprise && g.trapReady && g.adapt
     if (fooled) {
         g.traps++;
+        g.rewardUntil = g.t + 1.5;
         g.trapReady = false;
         g.score += 150;
         g.clumsy = g.t + 3
     }
     if (lane(g) === 2) g.score += 24
     g.score += 100 + (g.t - b.dead < 1.08 ? 28 : 0) + (surprise ? 65 : 0) + (a.steady ? 46 : 0) + (g.move ? 32 : 0)
+    if (a.steady) g.steadyHits = (g.steadyHits || 0) + 1
+    if (Number.isFinite(a.t) && a.t >= b.dead) (g.delays ??= []).push(a.t - b.dead)
+    g.highlight = (fooled ? 1000 : surprise ? 500 : a.steady ? 200 : 100) + 1 / (.04 + Math.max(0, g.t - b.dead))
     g.hits++;
     g.event = fooled ? 'BAIT +150' : surprise ? 'OUTPLAY' : a.steady ? 'PRECISION' : 'DIRECT HIT';
     b.impact = g.t;

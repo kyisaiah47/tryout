@@ -4,6 +4,7 @@ import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeomet
 export function decor({s, mesh, oval, ring, group, sun}) {
     const ink = 0x122741, cream = 0xfff5db, mint = 0x01f6cb, orange = 0xff5225
     const scheme = new URLSearchParams(location.search).get('look')
+    const surfaces = []
     const turf = scheme === 'glass' ? '#83c5b3' : scheme === 'stone' ? '#dfb594' : '#80bcd2'
     const accent = scheme === 'glass' ? 0x31d291 : scheme === 'stone' ? 0x3173db : 0xff6325
 
@@ -102,7 +103,8 @@ export function decor({s, mesh, oval, ring, group, sun}) {
             for (let n = 0; n < 2; n++) soft(s, x - j * .66 + .32 * n - .16, 4.65, z + .05, .15, .8, .04, cream).rotation.z = -.31
             soft(s, x - j * .66, 3.27, z + .06, 1.23, .24, .04, cream)
             let shade = soft(s, x + j * 1.6, 5.96, z, 3.8, .14, 4.55, cream)
-            shade.rotation.z = j * .26
+            shade.rotation.z = j * .26;
+            surfaces.push([shade, shade.rotation.z, 0])
             soft(s, x + j * 1.6, 5.96, z + 2.2, 3.85, .17, .22, accent).rotation.z = j * .26
         }
         for (let i = 0; i < 8; i++) {
@@ -111,7 +113,8 @@ export function decor({s, mesh, oval, ring, group, sun}) {
             for (let k = 0; k < 7; k++) {
                 let leaf = oval(s, x + .42 * Math.sin(k * 2), 1.37 + .1 * Math.cos(k), z + .4 * Math.cos(k * 2), .2, .62 + .22 * Math.sin(i + k), .11, [0x147a72, 0x48b583, 0x90c948][(i + k) % 3])
                 leaf.rotation.z = -Math.sin(k * 2) * .96;
-                leaf.rotation.x = Math.cos(k * 2)
+                leaf.rotation.x = Math.cos(k * 2);
+                surfaces.push([leaf, leaf.rotation.z, 1])
             }
         }
     }
@@ -182,5 +185,28 @@ export function decor({s, mesh, oval, ring, group, sun}) {
         return ring(a, 0, .04, .33, .67, mint)
     }
 
-    return {soft, barrier}
+    for (let side of [-1, 1]) {
+        const pane = soft(s, side * 3, 1.82, -14.25, 5.84, 3.5, .075, 0x7ae8ec)
+        Object.assign(pane.material, {transparent: true, opacity: .2, depthWrite: false})
+        pane.castShadow = false
+        surfaces.push([pane, 0, 2])
+        soft(s, side * 3, 3.59, -14.25, 5.87, .075, .12, cream)
+        for (let dx of [-2.9, 0, 2.9]) soft(s, side * 3 + dx, 1.82, -14.25, .045, 3.5, .075, ink)
+    }
+
+    function react(t, discs, bots, impact) {
+        for (const [obj, rest, kind] of surfaces) {
+            const {x, z} = obj.position
+            let force = 0
+            if (impact) force = Math.max(0, 1 - (t - impact.t) * 2.6) * Math.max(0, 1 - Math.hypot(x - impact.x, z - impact.z) / 11)
+            for (const d of discs) force = Math.max(force, .7 * Math.max(0, 1 - Math.hypot(x - d.x, z - d.z) / 10))
+            if (kind === 1) for (const b of bots) if (b.dead <= t) force = Math.max(force, Math.max(0, 1 - Math.hypot(x - b.x, z - b.z) / 5))
+            if (kind === 2) {
+                obj.material.opacity = .17 + force * .39;
+                obj.material.emissive.setRGB(force * .28, force * .55, force * .47)
+            } else obj.rotation.z = rest + .024 * Math.sin(t * 2 + x + z) + force * (kind ? .66 : .24) * Math.sin(t * 22 + z)
+        }
+    }
+
+    return {soft, barrier, react}
 }

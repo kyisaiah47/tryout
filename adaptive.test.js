@@ -76,3 +76,12 @@ test('a rusher enters the middle and impact starts a reaction', () => {
     hit(g, bot, {});
     assert.equal(bot.impact, g.t)
 })
+test('switching after release or crossing a read cannot steal a bait bonus', () => {
+    const g = fresh();
+    Object.assign(g, {stage: 2, watch: 0, spot: 9, gear: 'Bounce', pad: 11, trapReady: true, reads: [{}], t: 94})
+    hit(g, g.bots[0], {pad: 9, read: 1})
+    hit(g, g.bots[0], {pad: 11, read: 0})
+    assert.equal(g.traps, 0)
+    hit(g, g.bots[0], {pad: 11, read: 1})
+    assert.equal(g.traps, 1)
+})

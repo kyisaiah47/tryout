@@ -38,7 +38,7 @@ export function fire(g, x, z) {
     g.lock = g.t + .25;
     if (g.bots[0].kind) learn(g, x, z)
     g.shots++
-    g.discs.push({x, z, from: g.x, at: g.z, t: g.t, d, steady: g.peek > .8})
+    g.discs.push({x, z, pad: g.pad, read: g.reads?.length, from: g.x, at: g.z, t: g.t, d, steady: g.peek > .8})
 }
 
 export function tick(g, dt) {
@@ -77,7 +77,7 @@ export function tick(g, dt) {
             g.event = 'DIRECT HIT';
             b.impact = t;
             g.burst = {x: b.x, z: b.z, t}
-        } else g.event = 'LEAD THE THROW'
+        } else g.event = g.hits < 3 ? 'CLICK THE ROBOT' : 'AIM JUST AHEAD'
         return false
     })
 }
