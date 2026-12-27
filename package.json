@@ -1,0 +1,1 @@
+{"name":"tryout","license":"MIT","type":"module","scripts":{"build":"mkdir -p dist && cp index.html dist && esbuild main.js --bundle --minify --outfile=dist/game.js","test":"node test.js"},"dependencies":{"esbuild":"^0.28.2","three":"^0.188.0"}}
