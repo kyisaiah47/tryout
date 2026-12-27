@@ -19,7 +19,7 @@ One staff member, who sets it up in the morning. After that the job is to hand o
 | No Wi-Fi | Everything is in one folder, under 1 MB | Full match with all outside requests blocked: none were attempted |
 | Learning it | Three instructions, one at a time, in play | AI reviewers of stills and short clips only, [eleven rounds](LOOK.md) |
 | The crowd | Second window with the live match, today's best scores and a replay of the best throw | Two windows on one computer |
-| Long day | The demo plays by itself when nobody is there | 15 minutes in a browser on the build before this one, 7 matches, no errors |
+| Long day | The demo plays by itself when nobody is there | 15 minutes in a browser on the final code, 8 matches, no errors |
 | Privacy | Names are picked from a list. Nothing is typed or sent. Scores stay in that browser | Read from the code and the request log |
 
 Event guides say why the no-Wi-Fi part matters: "[Venue WiFi fails more often than it works](https://www.guideflow.com/blog/interactive-demos-trade-shows-events)". That is a company that sells demo software, so read it as advice, not as a statistic.

@@ -154,4 +154,6 @@ Junie (free Junie Lite model) hunted for faults while all 31 checks passed. It f
 | Stay left | 2 |
 | Switch once | 1 |
 
-The 90 fresh seeds and the 15-minute browser run were not repeated on this code.
+On 90 fresh seeds (1001 to 1090) with the final code: flank 59, entry 55, stay left with learning off 53, answer each read 52, precision 45, trick by the clock 18, stay left 9, switch once 5. The aim errors are invented here too, so this does not predict how often visitors win.
+
+The final code also ran for 15 minutes in one 1,600 pixel headless Chrome window: 30 half-minute samples, lowest 58.8 frames per second, longest gap 283 ms, 8 matches finished, 0 errors. The browser was capped at 60. One computer, scripted player. The [log](evidence/browser-endurance.jsonl) replaces the older one.
