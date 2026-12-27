@@ -19,7 +19,7 @@ const ouch = {
 }
 
 /** The one new trick of each later level, as the sign says it. */
-export const TRICKS = {2: 'New trick: <b>They learn your beat</b>', 3: 'New trick: <b>They learn your route</b>'}
+export const TRICKS = {2: 'New trick: <b>They learn when you throw</b>', 3: 'New trick: <b>They learn where you run</b>'}
 
 /** The cover with the red ring on it, while the robots wait there. The sign never sends anyone to it. */
 const ringed = g => g.ambush && !g.ambush.done ? g.ambush.pad : -1
@@ -27,7 +27,7 @@ const ringed = g => g.ambush && !g.ambush.done ? g.ambush.pad : -1
 export const attacking = (g, b) => b.dead <= g.t && b.next - g.t < .65
 
 /** The core is open and nobody has taken it yet. */
-const coreOpen = g => g.stage === 0 && !g.claim && g.hits > 2 && !(learning(g) && !g.volley?.done)
+export const coreOpen = g => g.stage === 0 && !g.claim && g.hits > 2 && !(learning(g) && !g.volley?.done)
 
 // Seconds a person needs to see "Go!" and click. It never lights up for less.
 const NOTICE = .7
@@ -110,7 +110,7 @@ function wanted(g, m) {
         if (!g.shots) return {id: 'throw', text: TRICKS[g.level], bot: open?.[1]}
         if (!going && t < m.batted + 2.6) return {id: 'onbeat', topic: 'beat', text: 'They knew when. <b>Wait for the drop</b>'}
         if (!going && !under && p.up > 0 && !m.said.has('beat')) return {id: 'beat', text: free.length ? 'Paddles up! <b>Hit another robot</b>' : 'Paddles up! <b>Wait, then throw</b>', bot: open?.[1]}
-        if (!going && m.broke && t < m.broke + 2.6) return {id: 'offbeat', win: true, text: 'You broke your beat. <b>Keep changing it!</b>'}
+        if (!going && m.broke && t < m.broke + 2.6) return {id: 'offbeat', win: true, text: 'You changed your timing. <b>Keep doing it!</b>'}
     }
     if (g.stage === 0 && g.level > 1 && g.hits < 3 && !g.claim) return {id: 'hits', tip: true, text: '<b>Hit robots</b> to open the core', bot: open?.[1]}
     if (g.stage === 0) {
@@ -139,7 +139,7 @@ function wanted(g, m) {
         // They did it: say what just happened, for as long as the robots are dizzy.
         if (m.slipped && t < m.fled + 1.9) return {id: 'slipped', win: true, text: 'They hit an empty lane. <b>Throw now!</b>', bot: open?.[1]}
         if (g.claim) {
-            if (t < (m.claimed ??= t) + EYE_LESSON) return {id: 'mine', topic: 'hold', win: true, text: 'The core is yours! <b>Hold it to win</b>'}
+            if (t < m.claimed + EYE_LESSON) return {id: 'mine', topic: 'hold', win: true, text: 'The core is yours! <b>Hold it to win</b>'}
             if (!g.gear && t < 37) return {id: 'gadget', tip: true, text: '<b>Run to a gadget.</b> Each one helps you', gadget: true}
             return {id: 'play', text: ''}
         }
@@ -214,6 +214,9 @@ function speak(g, m, next) {
         m.words = {...NONE, at: next.urgent ? t - READ : m.words.at}
     }
     if (yields.has(next.id) && aimed) return
+    // Done is read: the order goes as soon as the player has followed it.
+    if (m.words.id === 'move' && !g.move && g.pad !== m.words.pad && !leaving.has(next.id) || m.words.id === 'gadget' && g.gear)
+        m.words = {...NONE, at: m.words.at}
     if (m.words.text && (!same(next.id, m.words.id) && age >= READ || age >= KEEP && !patient.has(m.words.id)))
         m.words = {...NONE, at: m.words.at}
     if (!next.text || m.words.text || age < (next.tip ? QUIET : READ) || next.left < 1.2) return
@@ -222,7 +225,7 @@ function speak(g, m, next) {
     // Nothing talks over the way to the core.
     if (next.id === 'move' && coreOpen(g)) return
     m.said.add(topic)
-    m.words = {id: next.id, text: next.text, at: t, urgent: !!next.urgent, win: !!next.win}
+    m.words = {id: next.id, text: next.text, at: t, pad: g.pad, urgent: !!next.urgent, win: !!next.win}
     m.changes++
 }
 
@@ -238,13 +241,18 @@ export function coach(g) {
         m.threw = g.t
     }
     if (!m.moved && (g.move || g.visits?.some(Boolean))) m.moved = Math.max(g.t, .01)
+    if (g.claim) m.claimed ??= g.t
     // The lesson ends when they duck again, so both halves get read.
     if (g.peek > .8) m.peeking = true
     if (m.peeking && !g.hold) g.peeked = true
     const next = wanted(g, m)
     speak(g, m, next)
-    const {text, urgent, win} = m.words
-    return m.line = {...next, text, urgent: !!text && urgent, win: !!text && win}
+    const {id, text, urgent, win} = m.words
+    m.line = {...next, text, urgent: !!text && urgent, win: !!text && win}
+    // The picture agrees with the words: no arrow on a robot while the sign says to wait, and gadgets for as long as it names them.
+    if (text.includes('Wait, then throw') && paddles(g).up) m.line.bot = -1
+    if (id === 'gadget' && !g.gear) m.line.gadget = true
+    return m.line
 }
 
 /** The same plate on the second screen, written for people who are watching. */

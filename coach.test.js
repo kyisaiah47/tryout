@@ -44,7 +44,8 @@ test('every instruction is short and stays long enough to read', () => {
     for (let seed = 1; seed <= 30; seed++) for (const l of match(seed).lines) {
         assert.ok(l.text.split(' ').length <= 9, l.text)
         assert.ok(l.text.length <= 48, l.text)
-        assert.ok((l.shown ?? READ) >= READ - .001, l.text + ' ' + l.shown)
+        // An order that has been followed may go early.
+        if (!/^(Move!|Run to a gadget)/.test(l.text)) assert.ok((l.shown ?? READ) >= READ - .001, l.text + ' ' + l.shown)
     }
 })
 test('the sign speaks rarely: nothing twice in a match, and no line starts before the last could be read', () => {
@@ -352,7 +353,7 @@ test('later levels keep the sign short and rare, and name their own trick', () =
         for (const l of lines) {
             assert.ok(l.text.split(' ').length <= 9 && l.text.length <= 48, l.text)
             // Only danger or an open core may cut a line about throwing short.
-            if (!['beat', 'onbeat', 'offbeat', 'newroute'].includes(l.id)) assert.ok((l.shown ?? READ) >= READ - .001, l.text + ' ' + l.shown)
+            if (!['beat', 'onbeat', 'offbeat', 'newroute'].includes(l.id) && !/^(Move!|Run to a gadget)/.test(l.text)) assert.ok((l.shown ?? READ) >= READ - .001, l.text + ' ' + l.shown)
         }
     }
 })
@@ -367,4 +368,28 @@ test('Level 3 explains the red ring, and the arrow never points into it', () => 
     }
     assert.ok(rings >= 18, rings + ' of 20 saw a ring')
     assert.ok(told >= rings - 1, told + ' of ' + rings + ' were told')
+})
+
+test('an order leaves the sign once it is followed, and the picture agrees with the words', () => {
+    let moves = 0, waits = 0
+    for (const level of [1, 2, 3]) for (let seed = 1; seed <= 20; seed++) {
+        const g = start()
+        init(g, seed, true, {level, memory: {gaps: Array(8).fill(1.1), runs: [3, 9, 3, 9, 3, 9, 3, 9]}})
+        let run = 3, shot = .5
+        while (!g.done) {
+            const line = coach(g), {id, text, pad} = g.coach.words
+            if (id === 'move' && !g.move && g.pad !== pad) assert.ok(['move', 'switch', 'near'].includes(line.id), `${level} ${seed} ${g.t} ${line.id}`)
+            moves += id === 'move'
+            if (text.includes('Wait, then throw') && paddles(g).up) assert.equal(line.bot, -1, ++waits)
+            if (id === 'gadget') assert.ok(!g.gear && line.gadget)
+            if (g.claim && text.includes('The core is yours')) assert.ok(g.t < g.coach.claimed + 9, 'old news')
+            g.event = ''
+            if (g.t > run && !g.move) { move(g, line.pad >= 0 ? line.pad : escape(g)); run = g.t + 3 }
+            // Every other visitor waits for the paddles to go down.
+            const b = seed % 2 && paddles(g).up ? null : g.bots.find(b => b.dead <= g.t && !guarded(g, b))
+            if (b && g.t > shot && !g.move) { fire(g, b.x, b.z); shot = g.t + 1.1 }
+            tick(g, 1 / 60)
+        }
+    }
+    assert.ok(moves > 50 && waits > 5, moves + ' ' + waits)
 })

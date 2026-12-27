@@ -457,7 +457,7 @@ function showCard() {
         score: g.score,
         stats: [
             [current.accuracy + '%', 'throws|that hit'],
-            hit + fooled ? [`${hit} of ${hit + fooled}`, 'routes they|guessed'] : beat ? [beat.toFixed(1) + ' s', 'your beat,|they learned'] : [current.median === null ? '–' : (current.median / 1000).toFixed(1) + ' s', 'reaction|time'],
+            hit + fooled ? [`${hit} of ${hit + fooled}`, 'routes they|guessed'] : beat ? [beat.toFixed(1) + ' s', 'your timing,|they learned'] : [current.median === null ? '–' : (current.median / 1000).toFixed(1) + ' s', 'reaction|time'],
             [String(current.surprises), 'times you|fooled them'],
             [current.habit, 'habit they|spotted']
         ],

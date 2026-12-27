@@ -1,3 +1,4 @@
+import {coreOpen} from './coach.js'
 import {bonus, learning} from './match.js'
 import {pads} from './rules.js'
 import {plain} from './sign.js'
@@ -85,7 +86,7 @@ export function makeHud({sign, words, core, say}) {
             text: line.text || '',
             // With nothing new to say, the middle of the sign shows how far the player is.
             goal: line.text || !g.bots?.[0]?.kind ? null : g.stage === 2 ? {hp: g.bots.map(b => Math.max(0, b.hp)), kinds: g.bots.map(b => b.kind), red: !g.move && pads[g.pad].lane === g.watch, run: line.id === 'near' || line.id === 'move'}
-                : g.claim ? {power: Math.round(g.core / 5) * 5} : {hits: Math.min(3, g.hits || 0)}, mood: line.urgent ? 'urgent' : line.win ? 'win' : ''
+                : g.claim ? {power: Math.round(g.core / 5) * 5} : {hits: Math.min(3, g.hits || 0), open: coreOpen(g)}, mood: line.urgent ? 'urgent' : line.win ? 'win' : ''
         })
         const text = plain(line.text || '')
         // The painted line is also there for screen readers.

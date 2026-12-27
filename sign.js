@@ -106,7 +106,7 @@ export function makeSign({T, group, mesh, soft}) {
     }
 
     /** The aim of the round as a picture: hits on the core, its power, or the robots still standing. */
-    function goal({hits, power, hp, kinds, red, run}, x, ink) {
+    function goal({open, hits, power, hp, kinds, red, run}, x, ink) {
         c.lineWidth = 12
         c.strokeStyle = NAVY
         const title = (text, color = ink) => {
@@ -155,7 +155,7 @@ export function makeSign({T, group, mesh, soft}) {
             roundRect(c, x - 470, 160, 940, 110, 40);
             c.stroke()
         } else {
-            title(hits < 3 ? 'Open the core' : 'The core opens soon')
+            title(open ? 'The core is open' : hits < 3 ? 'Open the core' : 'The core opens soon')
             for (let i = 0; i < 3; i++) dot(x + (i - 1) * 190, 216, 62, i < hits ? GOLD : '#d9cfb4')
         }
     }
