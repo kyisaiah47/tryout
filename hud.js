@@ -1,8 +1,9 @@
 import {bonus, learning} from './match.js'
+import {pads} from './rules.js'
 import {plain} from './sign.js'
 
 // What the player hears back from the court: one short word, painted where it happened.
-// [word, tone, place]. The place is the last landing spot, the player or the core.
+// [word, tone, place]. The place is the last landing spot, the player, the red lane or the core.
 const cheers = {
     'DIRECT HIT': ['Hit!', 'good', 'hit'],
     PRECISION: ['Sharp!', 'good', 'hit'],
@@ -18,8 +19,8 @@ const cheers = {
     TAGGED: ['Ouch!', 'bad', 'you'],
     FLANKED: ['Caught!', 'bad', 'you'],
     'OLD LANE': ['Too early!', 'bad', 'hit'],
-    'THEY SAW IT COMING': ['They knew!', 'bad', 'you'],
-    'READ YOUR AIM': ['They knew!', 'bad', 'you'],
+    'THEY SAW IT COMING': ['They knew!', 'bad', 'red'],
+    'READ YOUR AIM': ['They knew!', 'bad', 'red'],
     'FLANK THE SHIELD': ['Blocked!', 'bad', 'land'],
     'AIM JUST AHEAD': ['Missed', '', 'land'],
     'CLICK THE ROBOT': ['Missed', '', 'land']
@@ -40,17 +41,21 @@ export function makeHud({sign, words, core, say}) {
     /** Pops the word at the hit, with the points it earned or cost. */
     function impact(g, landed) {
         // During the lesson only results speak, not every blocked throw.
-        const cheer = learning(g) && g.event === 'BLOCKED' ? null : cheers[g.event], change = Math.round(g.score - last)
+        // "They knew!" is only for a player who stayed. Someone already leaving the red lane did the right thing.
+        const left = cheers[g.event]?.[2] === 'red' && pads[g.move ? g.move.id : g.pad].lane !== g.watch
+        const cheer = left || learning(g) && g.event === 'BLOCKED' ? null : cheers[g.event], change = Math.round(g.score - last)
         last = g.score
         if (!cheer) return
         // Dodging one robot while another hits you is still a hit.
         const [text, tone, place] = change < 0 && cheer[1] !== 'bad' ? cheers.TAGGED : cheer
         // Words float above the thing they describe, and stay below the scoreboard.
         // Near the middle they step aside, so the core stays in view.
-        const aside = x => Math.abs(x) < 2.6 ? x + (x < 0 ? -2.3 : 2.3) : x
+        const step = tone === 'big' ? 3.6 : 2.3, aside = x => Math.abs(x) < 2.6 ? x + (x < 0 ? -step : step) : x
         const at = place === 'hit' && g.burst ? [aside(g.burst.x), 4.9, g.burst.z + .5]
             // Over the lane they fired into, so cause and effect are in one place.
             : place === 'old' && g.volley ? [g.volley.x, 3.4, g.volley.z]
+            // Over the red lane they knew about, never over a player who already left it.
+            : place === 'red' ? [(g.watch - 1) * 6.6, 3.4, 1]
             : place === 'core' ? [core.x - 5.6, 4.6, core.z + 1]
                 : place === 'land' && landed ? [aside(landed.x), 3.3, landed.z + .5] : [g.x, 3.7, g.z]
         words.say(text, change, tone, ...at, g.t)

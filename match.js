@@ -58,8 +58,8 @@ export function knock(g, points, core) {
     return lost
 }
 
-/** Seconds after the core is taken in which the sign only talks about the golden eye. */
-export const EYE_LESSON = 9
+/** Seconds after the core is taken in which the sign only says what the core is for. */
+export const EYE_LESSON = 2.5
 
 export function track(g, id) {
     g.bait = g.t + 1.15;
@@ -77,7 +77,7 @@ export function learn(g, x, z) {
     const b = g.bots.find(b => b.dead <= g.t && Math.abs(b.z - z) < .01 && Math.abs(b.x - x) < 2)
     if (g.stage === 2) {
         if (b && g.adapt && lane(g) === g.watch && Math.abs(x - b.x - g.mean) < .42 && g.t > b.evade) {
-            b.jump = b.x > 0 ? -1 : 1;
+            b.jump = b.x > 0 ? 1 : -1;
             b.until = g.t + .56;
             b.evade = g.t + 2.65;
             g.event = 'READ YOUR AIM'
@@ -210,8 +210,8 @@ export function hit(g, b, a) {
         b.batted = g.t;
         g.batted++;
         g.streak = 0;
-        // A disc thrown before the player left the red lane is no news once they are off it.
-        g.event = lane(g) === g.watch ? 'THEY SAW IT COMING' : 'OLD LANE';
+        // A disc thrown before the player left the red lane is no news once they are off it or running out of it.
+        g.event = pads[g.move ? g.move.id : g.pad].lane === g.watch ? 'THEY SAW IT COMING' : 'OLD LANE';
         return
     }
     // In the lesson nobody is slowed, so all of them can visibly turn to the player's lane.
@@ -256,31 +256,56 @@ export function hit(g, b, a) {
 }
 
 // Tuned with node proof.js: seconds a robot saves in the lane it expects, core lost per tag, seconds between bats.
-const WATCH = .7, TAGC = 11, WARD = 3.2, STEADY = 66, FRESH = 34, SETTLE = 5
+const WATCH = .7, TAGC = 12, WARD = 3.2, STEADY = 66, FRESH = 34, SETTLE = 5
+// How close a Rusher has to be to reach over your cover.
+export const REACH = 4
 
 // Where each robot stands, by round: [centre, swing]. Every robot keeps its own stretch of the wall,
 // so two never overlap on screen. Checked with node tools/spacing.js.
 const POSTS = [
-    [[-5.75, 1.8], [0, 1.1], [5.25, 1.5]],
-    [[-7.45, .8], [-2.2, .85], [7.45, .8], [2.2, .85]],
-    [[-5.3, 1.35], [0, 1], [5.3, 1.35]]
+    [[-6.6, 1.8], [0, 1], [6.3, 1.8]],
+    [[-9.2, .9], [-3.07, .9], [9.2, .9], [3.07, .9]],
+    [[-6.6, 1.6], [0, 1], [6.6, 1.6]]
 ]
 
 function formation(t, b, g, phase) {
     const [centre, swing] = POSTS[phase][b.i]
     // A shorter swing goes faster, so a robot stays as hard to hit.
-    const pace = phase === 1 && b.i % 2 === 0 ? 1 : clamp(1.88 / swing, 1, 1.4)
+    const pace = phase === 1 && b.i % 2 === 0 ? 1 : clamp(1.88 / swing, 1, 1.3)
     const angle = t * pace * (b.kind === 'Spotter' ? 1.52 : .94) + g.seed + b.i * 4
-    b.x = centre + swing * Math.min(1, t * .75) * Math.sin(angle)
-    b.z = b.i === 3 ? -13 : -10
+    let x = centre + swing * Math.min(1, t * .75) * Math.sin(angle), z = b.i === 3 ? -13 : -10
     // In round 2 the outer two circle in front of the others.
-    if (phase === 1 && (b.i === 0 || b.i === 2)) b.z = -8.5 + 1.7 * Math.cos(angle)
+    if (phase === 1 && (b.i === 0 || b.i === 2)) z = -8.5 + 1.7 * Math.cos(angle)
     else {
-        if (b.kind === 'Rusher') b.z += 4.8 * clamp(1 - (b.next - t) / 2, 0, 1)
-        if (!phase && b.i === 0 && b.kind !== 'Rusher') b.z += 3.7 * (.5 + .5 * Math.cos(t * .69))
-        if (b.kind === 'Captain') b.z -= 1
+        if (b.kind === 'Rusher') z += 4.8 * clamp(1 - (b.next - t) / 2, 0, 1)
+        if (!phase && b.i === 0 && b.kind !== 'Rusher') z += 3.7 * (.5 + .5 * Math.cos(t * .69))
+        if (b.kind === 'Captain') z -= 1
     }
-    if (t < b.until) b.x += b.jump * 1.95 * Math.sin((b.until - t) * Math.PI / .56)
+    if (t < b.until) x += b.jump * 1.95 * Math.sin((b.until - t) * Math.PI / .56)
+    return {b, x, z}
+}
+
+// Half the room a robot takes up in the picture, as a share of its distance, with arms and shield.
+export const ROOM = {Rusher: .127, Shield: .137, Spotter: .085, Captain: .125}
+/** How far robots stand from the camera. */
+export const depth = z => 16.3 - z * .96
+
+/** Everyone gets a place, and neighbours in the picture step apart until none covers another.
+ * Robots that are down keep their place free, so nobody jumps when they come back. */
+function lineUp(t, g, phase) {
+    const row = g.bots.map(b => formation(t, b, g, phase)).sort((a, b) => POSTS[phase][a.b.i][0] - POSTS[phase][b.b.i][0])
+    for (const p of row) p.at = p.x / depth(p.z)
+    for (let n = 0; n < 12; n++) for (let i = 1; i < row.length; i++) {
+        const a = row[i - 1], b = row[i], short = ROOM[a.b.kind] + ROOM[b.b.kind] - (b.at - a.at)
+        if (short > 0) {
+            a.at -= short / 2
+            b.at += short / 2
+        }
+    }
+    for (const {b, at, z} of row) if (t >= b.dead) {
+        b.x = at * depth(z)
+        b.z = z
+    }
 }
 
 export function update(g, dt) {
@@ -328,10 +353,12 @@ export function update(g, dt) {
         g.long += dt;
         g.braced += dt
     } else g.braced = 0
+    lineUp(t, g, phase)
     for (let b of g.bots) {
         if (t < b.dead) continue
-        formation(t, b, g, phase);
         if (holdFire(g)) b.next = Math.max(b.next, t + 1.2)
+        // Fooled robots do not aim while the sign says they are dizzy.
+        if (g.rewardUntil > t) b.next = Math.max(b.next, t + .66 + b.i * .2)
         if (t < b.next) continue
         let slow = g.clumsy > t,
             watch = phase === 2 && g.adapt && (lane(g) === g.watch || g.pad === g.spot || g.long > 8 && g.braced > .65)
@@ -344,7 +371,7 @@ export function update(g, dt) {
         // A Spotter opens you up for its team. Its own throw is still stopped by cover.
         const revealed = b.kind !== 'Spotter' && g.expose > t
         if (phase === 1) g.core = Math.max(0, g.core - (slow ? 2 : 5))
-        let threat = b.kind === 'Rusher' && Math.abs(g.x - b.x) < 3 || g.peek > .3 || g.lock > t || revealed || g.move
+        let threat = b.kind === 'Rusher' && Math.abs(g.x - b.x) < REACH || g.peek > .3 || g.lock > t || revealed || g.move
         if (g.slide || !threat || g.hurt > t) {
             if (g.hurt <= t) g.clean++;
             g.event = 'BLOCKED';
@@ -366,7 +393,7 @@ export function update(g, dt) {
         // Remember who threw and why it landed, so the sign can say how to avoid it.
         g.hitBy = {
             bot: b.i, kind: b.kind,
-            why: g.peek > .3 ? 'up' : g.move ? 'run' : revealed ? 'seen' : b.kind === 'Rusher' && Math.abs(g.x - b.x) < 3 ? 'close' : 'throw'
+            why: g.peek > .3 ? 'up' : g.move ? 'run' : revealed ? 'seen' : b.kind === 'Rusher' && Math.abs(g.x - b.x) < REACH ? 'close' : 'throw'
         }
         const lost = knock(g, 150, TAGC);
         g.event = 'TAGGED';

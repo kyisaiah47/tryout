@@ -58,7 +58,7 @@ function wanted(g, m) {
     if (g.hitBy?.why === 'eye' && g.volley && !g.volley.done) return {id: 'ouch-eye', text: ouch.eye, pad: leave(g, g.volley.lane)}
     if (g.hitBy && g.hitBy.why !== 'eye' && t >= g.hitAt && t < g.hitAt + 2.6) return {id: 'ouch-' + g.hitBy.why, text: ouch[g.hitBy.why],
         bot: g.hitBy.why === 'seen' ? g.bots.findIndex(b => b.kind === 'Spotter') : g.hitBy.bot, culprit: true}
-    if (m.batted > t && pads[g.pad].lane === g.watch) return {id: 'batted', text: 'They knew this lane. <b>Leave the red lane</b>', pad: feint(g)}
+    if (m.batted > t && pads[g.move ? g.move.id : g.pad].lane === g.watch) return {id: 'batted', text: 'They knew this lane. <b>Leave the red lane</b>', pad: feint(g)}
     if (m.blocked > t) return {id: 'blocked', text: 'It has a shield. <b>Throw from another side</b>'}
 
     if (g.stage === 0) {
@@ -84,17 +84,17 @@ function wanted(g, m) {
         if (m.eyed && !m.fled) return {id: 'eye', text: 'They expect you here. <b>Run to another lane</b>', pad: leave(g, m.eyeLane)}
         // They did it: say what just happened, while the robots still stare at the old lane.
         if (m.slipped && t < m.fled + 2.4) return {id: 'slipped', win: true, text: 'They hit an empty lane. <b>Throw now!</b>', bot: open?.[1]}
+        // Before the goal: what that eye on the floor is.
+        if (m.fled && !g.claim && t < (m.watchFrom ??= t) + 4.5) return {id: 'watching', text: 'The eye learns <b>where you throw from</b>', lane: eye.lane}
         if (g.claim) {
-            if (t < (m.claimed ??= t) + 2.5) return {id: 'mine', win: true, text: 'The core is yours!'}
-            // The eye is golden while it learns. Say so before anything new.
-            if (t < g.claimAt + EYE_LESSON) return {id: 'watching', text: 'The eye learns <b>where you throw from</b>', lane: here}
+            if (t < (m.claimed ??= t) + EYE_LESSON) return {id: 'mine', win: true, text: 'The core is yours! <b>Hold it to win</b>'}
             if (!g.gear && t < 37) return {id: 'gadget', text: '<b>Run to a gadget.</b> Each one helps you', gadget: true}
             return {id: 'points', text: 'Keep hitting. <b>Your points grow</b>'}
         }
         // Throw, run and the eye come first. The goal waits until those are learned.
         if (learning(g) && !m.fled) return {id: 'throw', text: '<b>Click each robot</b> that pops up', bot: open?.[1]}
         if (g.hits < 3) return {id: 'hits', text: `<b>Hit ${3 - g.hits} more</b> to open the core`, bot: open?.[1]}
-        return {id: 'core', text: '<b>Run to the gold circle</b> to take the core', core: true}
+        return {id: 'core', text: 'Steal their core. <b>Run to the gold circle</b>', core: true}
     }
     if (g.stage === 1) {
         if (t < 43.5) return {id: 'hold', text: 'They want the core back. <b>Keep hitting them</b>', core: true}
@@ -117,7 +117,8 @@ function wanted(g, m) {
         return {id: 'power', text: 'Every hit <b>powers the core</b>'}
     }
     // One rule in Clutch: the red lane is where they expect you.
-    if (pads[g.pad].lane === g.watch) return {
+    // Once they run for another lane, they have done it and the sign moves on.
+    if (pads[g.move ? g.move.id : g.pad].lane === g.watch) return {
         id: 'switch',
         text: `They expect you ${['on the left', 'in the middle', 'on the right'][g.watch]}. <b>Switch lanes</b>`,
         pad: feint(g)
@@ -157,7 +158,7 @@ export function coach(g) {
     if (m.peeking && !g.hold) g.peeked = true
     const next = wanted(g, m)
     // A finished lesson moves on at once. Everything else stays up long enough to read.
-    const rest = m.line?.urgent ? .8 : ['throw', 'dodge', 'eye', 'ouch-eye'].includes(m.line?.id) || m.line?.id === 'core' && g.claim ? 0 : 2
+    const rest = m.line?.urgent || m.line?.id === 'switch' ? .8 : ['throw', 'dodge', 'eye', 'ouch-eye'].includes(m.line?.id) || m.line?.id === 'core' && g.claim ? 0 : 2
     if (!m.line || m.line.id === next.id || next.urgent || g.t - m.since >= rest) {
         if (m.line?.id !== next.id) {
             m.since = g.t;

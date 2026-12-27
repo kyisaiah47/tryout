@@ -14,7 +14,7 @@ Category 3 asks for a booth game that anyone can start at once, that ends clearl
 Each step had to pass a check before the next one began.
 
 1. **Idea, then grey boxes.** Movement and throwing first, with no score and no art.
-2. **Make the learning matter.** Scripts with different habits play the same matches with learning on and off ([proof.js](proof.js)). In the current build a player who always stays left wins 18 of 30 when the robots do not learn and 2 of 30 when they do.
+2. **Make the learning matter.** Scripts with different habits play the same matches with learning on and off ([proof.js](proof.js)). In the current build a player who always stays left wins 57 of 120 when the robots do not learn and 17 of 120 when they do.
 3. **Choose the model honestly.** A small model was trained on this computer from simulated matches. It got 314 of 514 test cases right. A plain rule, "they will use the last lane again", also got 314. I do not claim that machine learning beats the rule. The model runs on the booth computer and needs no network.
 4. **Look, then ask.** Fresh AI agents saw stills, later also clips of live play, and said what they would do. Every round is in [LOOK.md](LOOK.md), bad scores included.
 5. **Fix in the IDE.** WebStorm's debugger, refactoring, test window and inspection were used on real faults, and Junie hunted for more. See [the build story](AI_SHOWCASE.md).

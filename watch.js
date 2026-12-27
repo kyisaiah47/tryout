@@ -25,6 +25,13 @@ export function makeWatch({T, s, mesh, group}) {
         ctx.lineJoin = 'round'
         ctx.stroke()
     })
+    const white = mask(ctx => {
+        ctx.beginPath()
+        ctx.moveTo(14, 128)
+        ctx.quadraticCurveTo(128, -34, 242, 128)
+        ctx.quadraticCurveTo(128, 290, 14, 128)
+        ctx.fill()
+    })
     const iris = mask(ctx => {
         ctx.beginPath()
         ctx.arc(128, 128, 118, 0, 7)
@@ -61,11 +68,14 @@ export function makeWatch({T, s, mesh, group}) {
     const edges = [floor(.95, 14.5, stripe, -4), floor(.95, 14.5, stripe, -4)]
     edges[0].position.x = -3.08
     edges[1].position.x = 3.08
-    // A dark rim keeps the eye readable on the orange lane.
-    const rim = floor(4.86, 2.76, lens, -4)
-    rim.material.color.setHex(0x122741)
-    const eye = floor(4.6, 2.5, lens, -3), pupil = floor(1.35, 1.35, iris, -3)
-    rim.position.z = eye.position.z = pupil.position.z = 4.95
+    // A white eye with a dark rim. Its iris grows and reddens as they learn. Gold is kept for rewards.
+    const ball = floor(4.6, 2.5, white, -4), ring = floor(1.44, 1.44, iris, -3)
+    const eye = floor(4.6, 2.5, lens, -2), pupil = floor(.62, .62, iris, -2)
+    ball.material.color.setHex(0xfff5db)
+    eye.material.color.setHex(0x122741)
+    pupil.material.color.setHex(0x122741)
+    const parts = [ball, ring, eye, pupil]
+    for (const m of parts) m.position.z = 4.95
 
     // A tapered sheet with a horizontal cross-section at each height. All rays
     // end flush with the court, regardless of the robot's approach angle.
@@ -101,32 +111,34 @@ export function makeWatch({T, s, mesh, group}) {
         const x = laneRoot.position.x = from + (to - from) * T.MathUtils.smoothstep(t - start, 0, locked ? .16 : .5)
         const power = locked || fooled > 0 ? 1 : sure
         const fade = 1 - T.MathUtils.smoothstep(fooled, 0, .26)
-        const color = locked && !fooled ? red : gold
+        const color = fooled > 0 ? gold : red
+        // Until they are certain, only the eye shows. The red lane and the beams mean: they are aiming here.
+        const aim = locked || volley || fooled > 0
         wash.material.color.setHex(color)
-        wash.material.opacity = power * fade * (locked ? .21 : .11)
+        wash.material.opacity = power * fade * (locked ? .21 : aim ? .13 : 0)
         for (let i = 0; i < 2; i++) {
             edges[i].material.color.setHex(color)
-            edges[i].material.opacity = power * fade * (locked ? 1 : .66)
+            edges[i].material.opacity = power * fade * (locked ? 1 : aim ? .66 : 0)
         }
         // It opens as they grow sure, and blinks now and then.
         const blink = 1 - Math.max(0, 1 - Math.abs(t % 3.1 - .12) * 14) * .6
         const open = Math.max(.08, T.MathUtils.smoothstep(power, 0, .7) * blink)
-        for (const m of [eye, pupil]) {
-            m.material.color.setHex(color)
-            m.material.opacity = fade * (locked ? 1 : .9) * T.MathUtils.smoothstep(power, .25, .45)
-        }
+        const seen = fade * T.MathUtils.smoothstep(power, .15, .35), grow = .5 + .5 * power
         // On the outer lanes it sits a little inward, so the screen edge never cuts it.
-        const inward = -.14 * x
-        rim.material.opacity = eye.material.opacity * .45
-        rim.scale.y = eye.scale.y = open
-        rim.position.x = eye.position.x = inward
-        pupil.scale.y = Math.min(1, open * 1.2)
-        pupil.position.x = inward + Math.max(-.85, Math.min(.85, (look - x) * .16))
+        const inward = -.14 * x, glance = Math.max(-.55, Math.min(.55, (look - x) * .16))
+        for (const m of parts) {
+            m.material.opacity = seen
+            m.position.x = inward + (m === ring || m === pupil ? glance : 0)
+        }
+        ball.scale.y = eye.scale.y = open
+        ring.material.color.setHex(red)
+        ring.scale.set(grow, grow * open, 1)
+        pupil.scale.y = open
         // The beams sweep the lane. There is no circle on the floor for it: circles are places to stand.
         const tx = .72 * Math.sin(t * 1.7), tz = .2 + 2.9 * Math.sin(t * 1.28)
         for (let i = 0; i < beams.length; i++) {
             const b = bots[i], m = beams[i]
-            m.visible = !!b?.up && power > 0 && fooled < 1
+            m.visible = !!b?.up && aim && power > 0 && fooled < 1
             if (!m.visible) continue
             const a = i * 1.571 + fooled * (i % 2 ? -9 : 9)
             const scatter = T.MathUtils.smoothstep(fooled, 0, .22)

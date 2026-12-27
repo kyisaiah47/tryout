@@ -157,3 +157,34 @@ Junie (free Junie Lite model) hunted for faults while all 31 checks passed. It f
 On 90 fresh seeds (1001 to 1090) with the final code: flank 59, entry 55, stay left with learning off 53, answer each read 52, precision 45, trick by the clock 18, stay left 9, switch once 5. The aim errors are invented here too, so this does not predict how often visitors win.
 
 The final code also ran for 15 minutes in one 1,600 pixel headless Chrome window: 30 half-minute samples, lowest 58.8 frames per second, longest gap 283 ms, 8 matches finished, 0 errors. The browser was capped at 60. One computer, scripted player. The [log](evidence/browser-endurance.jsonl) replaces the older one.
+
+## Robots apart as drawn, and one eye (Dec 27)
+
+Win counts above belong to earlier builds. [styles.txt](evidence/styles.txt) (30 seeds) and [styles-120.txt](evidence/styles-120.txt) (120 seeds) hold this one.
+
+**Robots apart, measured again.** The 0.0% in the section on the third rooftop used one width per robot and missed arms and shields. `tools/overlap.mjs` compares the robots as drawn on screen, over six full scripted matches in the browser.
+
+| Round | Time overlapping, before | After |
+|---|---:|---:|
+| 1 | 5.3% | 0.0% |
+| 2 | 40.3% | 0.0% |
+| 3 | 23.9% | 0.0% |
+
+The worst moment before covered 62% of a robot. Now none is covered. A robot that is flying away after a hit is not counted.
+
+**Balance.** `node proof.js 120`, slower and less exact scripted aim:
+
+| Script | Wins of 120 |
+|---|---:|
+| Flank | 87 |
+| Entry | 65 |
+| Answer each read | 63 |
+| Stay left, learning off | 57 |
+| Precision | 55 |
+| Set a habit, then break it by the clock | 32 |
+| Stay left | 17 |
+| Switch once | 7 |
+
+The aim errors are invented, so this does not predict how often visitors win.
+
+**Checks.** 37 automated checks pass in the terminal. The WebStorm run shown in the evidence folder had 33. A full scripted match ended at 22,495 points as a Playmaker. The 15-minute run above was made on the build before this one and was not repeated.

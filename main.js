@@ -352,10 +352,10 @@ function showCard() {
         why: g.shots ? reasons[current.role] : 'Click a robot to throw. That is all you need to start.',
         score: g.score,
         stats: [
-            [current.accuracy + '%', 'throws that hit'],
-            [current.median === null ? '–' : (current.median / 1000).toFixed(1) + ' s', 'reaction time'],
-            [String(current.surprises), 'times you fooled them'],
-            [current.habit, 'habit they spotted']
+            [current.accuracy + '%', 'throws|that hit'],
+            [current.median === null ? '–' : (current.median / 1000).toFixed(1) + ' s', 'reaction|time'],
+            [String(current.surprises), 'times you|fooled them'],
+            [current.habit, 'habit they|spotted']
         ],
         note: 'Just for fun, not a scientific test'
     })
@@ -664,7 +664,7 @@ function draw(ms) {
         const yaw = aiming ? shot.yaw : 0
         a.rotation.z = aiming ? 0 : Math.sin(4 * t + i) * .09
         a.rotation.y = yaw
-        a.position.set((aiming ? shot.x : b.x) - .55 * recoil * Math.sin(yaw), aiming ? (b.kind === 'Rusher' ? .45 : .04) : .22 + .1 * Math.sin(t * 5 + i),
+        a.position.set((aiming ? shot.x : b.x) - .55 * recoil * Math.sin(yaw), aiming ? (b.kind === 'Rusher' ? .45 : .04) : (g.stage === 2 ? .52 : .22) + .1 * Math.sin(t * 5 + i),
             b.z - .55 * recoil * Math.cos(yaw))
         const attack = !g.done && attacking(g, b)
         const hop = b.batted ? (t - b.batted) / .55 : 1
@@ -674,7 +674,8 @@ function draw(ms) {
             // Their eyes sit on the lane they expect, and turn to the player only to throw.
             gaze: aiming ? 0 : attack ? Math.atan2(g.x - b.x, g.z - b.z) : Math.atan2((seen.lane - 1) * 6.6 * seen.sure + g.x * (1 - seen.sure) - b.x, 1 - b.z),
             focus: g.done ? 0 : seen.sure, bat: hop >= 0 && hop < 1 ? 1 - hop : 0,
-            dizzy: g.done && g.won ? 1 : g.volley && !g.volley.done ? 0 : clamp(((g.clumsy || 0) - t - 2.2) / .4, 0, 1)
+            // Dizzy or throwing, never both at once.
+            dizzy: g.done && g.won ? 1 : attack || g.volley && !g.volley.done ? 0 : clamp(((g.clumsy || 0) - t - 2.2) / .4, 0, 1)
         })
     })
     // guide() uses up the event, so the sound of a hit is decided first.
@@ -781,6 +782,23 @@ window.readScene = () => ({
     })),
     pads: pads.map(p => screen(p.x, .3, p.z)),
     core: screen(coreAt.x, BALL, coreAt.z)
+})
+/** The outline of each robot as drawn, in screen shares: left, right, top, bottom. For tools/overlap.mjs. */
+window.readShapes = () => bots.map((a, i) => {
+    const b = g.bots[i], out = [9, -9, 9, -9], v = new T.Vector3()
+    if (!b || b.dead > g.t || !a.visible) return null
+    a.updateWorldMatrix(true, true)
+    a.traverseVisible(m => {
+        if (!m.isMesh || m.isInstancedMesh || m.material.transparent) return
+        const p = m.geometry.attributes.position
+        for (let k = 0; k < p.count; k += Math.ceil(p.count / 40)) {
+            v.fromBufferAttribute(p, k).applyMatrix4(m.matrixWorld).project(c)
+            const x = (v.x + 1) / 2, y = (1 - v.y) / 2
+            out[0] = Math.min(out[0], x); out[1] = Math.max(out[1], x)
+            out[2] = Math.min(out[2], y); out[3] = Math.max(out[3], y)
+        }
+    })
+    return {kind: b.kind, box: out}
 })
 window.readTrial = () => [g.t, g.pad, g.hits, g.shots, g.peek, g.stage, g.core, g.score, g.won, g.tell, g.reads, g.traps, g.downs, g.done, g.breaks]
 // Deterministic input exercise for recording and regression checks.

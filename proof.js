@@ -1,6 +1,6 @@
 // Scripted strategies on fixed seeds. They see exact robot positions, so they test rules, not people.
 import {start, move, fire, tick} from './rules.js'
-import {init, guarded} from './match.js'
+import {init, guarded, REACH} from './match.js'
 
 export const names = ['Entry', 'Precision', 'Flank', 'Stay left', 'Switch once', 'Answer each read', 'Set and break habit']
 const paths = [[3, 9, 12, 6], [5, 7, 11, 4], [4, 10, 12, 11, 6], [9, 6], [9, 6], [9, 6], [9, 6]]
@@ -34,7 +34,7 @@ export function play(seed, style, {adapt = true, dodge = true, spread = .24, hum
             if (past.length > 13) past.shift()
         }
         // Ducking does not stop a close Rusher or a revealed throw, so a dodger runs before it lands.
-        const chased = dodge && !g.move && g.bots.some(b => b.dead <= g.t && b.next - g.t > .5 && b.next - g.t < .62 && (b.kind === 'Rusher' && Math.abs(b.x - g.x) < 3.4 || b.kind !== 'Spotter' && g.expose > b.next))
+        const chased = dodge && !g.move && g.bots.some(b => b.dead <= g.t && b.next - g.t > .5 && b.next - g.t < .62 && (b.kind === 'Rusher' && Math.abs(b.x - g.x) < REACH + .4 || b.kind !== 'Spotter' && g.expose > b.next))
         if (g.t >= run || side !== was || chased) {
             if (!danger) {
                 const a = side ? right : paths[style];
@@ -69,7 +69,9 @@ export function play(seed, style, {adapt = true, dodge = true, spread = .24, hum
 
 // Aim error, late reactions and missed warnings. Invented numbers, not measured from people.
 export const HUMAN = {spread: .5, human: true}
-export const seeds = Array.from({length: 30}, (_, i) => i + 1)
+// node proof.js 120 plays more matches, for numbers that luck moves less.
+const count = process.argv[1]?.endsWith('proof.js') && +process.argv[2] || 30
+export const seeds = Array.from({length: count}, (_, i) => i + 1)
 
 export function sum(style, options) {
     const rows = seeds.map(s => play(s, style, options)), out = {}

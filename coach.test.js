@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {start, move, fire, tick, pads} from './rules.js'
 import {init, guarded, lesson} from './match.js'
 import {coach, escape, feint} from './coach.js'
+import {makeHud} from './hud.js'
 
 const plain = s => s.replace(/<[^>]+>/g, '')
 
@@ -165,4 +166,24 @@ test('round two repeats the gadget instruction until 53 unless danger is urgent'
     assert.equal(coach(g).id, 'gadget')
     g.t = 55.1
     assert.notEqual(coach(g).id, 'gadget')
+})
+
+test('a player leaving the red lane is never told "They knew!" or to switch again', () => {
+    const g = start(), said = []
+    init(g, 3)
+    const hud = makeHud({sign: {}, core: {x: 0, z: -5}, say: {}, words: {clear() {}, say: w => said.push(w)}})
+    Object.assign(g, {stage: 2, t: 95, claim: 1, watch: 0, pad: pads.findIndex(p => p.lane === 0), move: null, rewardUntil: 0, warning: null})
+    g.event = 'READ YOUR AIM'
+    hud.impact(g)
+    assert.deepEqual(said, ['They knew!'], 'someone who stays is told')
+    assert.equal(coach(g).id, 'switch')
+    g.move = {id: pads.findIndex(p => p.lane === 2)}
+    for (const event of ['READ YOUR AIM', 'THEY SAW IT COMING']) {
+        g.event = event
+        hud.impact(g)
+    }
+    assert.equal(said.length, 1, 'someone who leaves is not')
+    g.t += .9
+    g.event = ''
+    assert.notEqual(coach(g).id, 'switch')
 })

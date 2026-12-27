@@ -386,11 +386,11 @@ export function makePennant({T, group, mesh}) {
         text(String(score), 220, 80, 710, NAVY, 'left', 640);
         text('points', 72, 84, 790, DEEP)
         stats.forEach(([value, label], i) => {
-            const x = 760 + i % 2 * 360, y = 625 + Math.floor(i / 2) * 200
+            const x = 760 + i % 2 * 360, y = 592 + Math.floor(i / 2) * 212
             text(value, 104, x, y, NAVY, 'left', 330);
-            text(label, 50, x, y + 60, DEEP, 'left', 330)
+            label.split('|').forEach((line, n) => text(line, 60, x, y + 58 + n * 54, DEEP, 'left', 340))
         })
-        text(note, 46, W / 2 + 110, 1010, '#4a5e7b', 'center', 1150)
+        text(note, 52, W / 2 + 200, 1022, '#4a5e7b', 'center', 1150)
         map.needsUpdate = true
     }
 

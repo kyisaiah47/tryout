@@ -87,4 +87,19 @@ Three new AI reviewers each time. They got a clip of live play as well as stills
 * **Round 11 said:** both outcomes of the red eye are clear to all three. Still 8 or 9 messages in 26 seconds. The gold circle hides behind a barrel, and "Leave it!" is vague.
 * **Changed after round 11:** the barrel lies down while the sign sends you to the gold circle, the circle is a darker gold, and the line is now "Run to another!". These changes have not been through a blind round.
 
-Still open: nothing shows what the golden eye costs you in the first round, the slide pose can look folded in a still, and the idea depends a lot on the words on the sign.
+Still open after round 11: nothing shows what the golden eye costs you in the first round, the slide pose can look folded in a still, and the idea depends a lot on the words on the sign.
+
+### Rounds 12 and 13 (December 27): one eye, one meaning
+
+Three new AI reviewers each time, stills only: 16 seconds of the opening, 14 seconds around the switch to round three, and the end card. They heard nothing and did not play. The player is a script.
+
+| Round | Clear | Looks | Would play | Robots react to habits |
+|---|---|---|---|---|
+| 12 | 6, 6, 6 | 8, 8, 8 | 7, 7, 7 | 6, 6, 6 |
+| 13 | 7, 7, 7 | 9, 9, 9 | 7, 8, 8 | 7, 7, 7 |
+
+* **Changed after round 12:** the eye is white with a red iris that grows as the robots learn, and gold is kept for rewards. The red lane only shows when they are sure. The sign says "The eye learns where you throw from". Fooled robots hold their fire while the sign says they are dizzy. Labels on the end card are larger.
+* **Round 13 said:** no robots overlap. All three explained staying and leaving correctly. The worst moment for all three was "They knew!" just before "Fooled!", for a player who had already left the red lane.
+* **Changed after round 13:** "They knew!" is only for a player who stays, and "Switch lanes" goes away once they run. Not blind-tested.
+
+Still open after round 13: about ten messages in 16 seconds, though one at a time. Robots also throw single shots outside the red lane, and nothing explains those. "Then switch!" stays up for seven seconds without saying when. The core is not named in the first 16 seconds. The player can stand in front of a robot.

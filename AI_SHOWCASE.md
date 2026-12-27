@@ -27,9 +27,11 @@ Reviewers kept saying that two robots at the back melted into one. A short scrip
 
 So I opened the project in WebStorm's window and ran the *Robot spacing* configuration under the debugger. It stopped with two robots 0.29 robot widths apart. An expression typed into the debugger answered the question: the Shield robot had swung 2.74 units inward at 20.2 seconds while the Spotter stood at -1.73. Each robot swayed on its own path and nothing kept the paths apart. [Screenshot of the stopped debugger](evidence/webstorm-debug-overlap.png).
 
-The positions were worked out in the middle of a long `update` function. WebStorm's Extract Method pulled those lines into their own function, now called `formation` in [match.js](match.js). [Screenshot of the refactoring](evidence/webstorm-extract-method.png). With the code in one place, each robot got its own post and a sway that cannot reach its neighbour. The overlap went to 0.0% in all three rounds, and [spacing.test.js](spacing.test.js) keeps it there.
+The positions were worked out in the middle of a long `update` function. WebStorm's Extract Method pulled those lines into their own function, now called `formation` in [match.js](match.js). [Screenshot of the refactoring](evidence/webstorm-extract-method.png). With the code in one place, each robot got its own post and a sway that cannot reach its neighbour. The script now said 0.0% in all three rounds.
 
-* **Test runner.** The coach tests ran in WebStorm's test window during the work: [8 of 8 passed](evidence/webstorm-tests.png). After the last change the shared *Tests* configuration ran everything inside WebStorm: [33 passed, 0 failed](evidence/webstorm-all-tests.png).
+My first fix looked done, but its check ignored arms and shields, and the film still showed robots touching. A new check, [tools/overlap.mjs](tools/overlap.mjs), measures the robots as drawn. By that measure they still overlapped 5.3%, 40.3% and 23.9% of the time in the three rounds. After moving the posts and the row they line up in, none touch in six full scripted matches.
+
+* **Test runner.** The coach tests ran in WebStorm's test window during the work: [8 of 8 passed](evidence/webstorm-tests.png). After the last change the shared *Tests* configuration ran everything inside WebStorm: [33 passed, 0 failed](evidence/webstorm-all-tests.png). The tests added since then ran in the terminal, 37 passed.
 * **Inspection.** WebStorm's inspection listed 76 findings. It found five copies of the same lettering code in [sign.js](sign.js), which are now two small functions, plus seven unused names. After the fixes 61 remain, most of them spelling style and browser names. [Before and after](evidence/webstorm-inspection.txt).
 * **Run configurations.** Build, Tests, Rules test, Robot spacing and Balance proof are in [.idea](.idea/runConfigurations), so anyone who opens the project gets them. They were written as files, not in WebStorm's dialog.
 
@@ -52,13 +54,13 @@ We asked it to fix the first three and add tests. The fourth stays on purpose: w
 
 **Checked in WebStorm.** A breakpoint on the line that gives the gadget stopped with the run finished and no gadget yet. One step later the player held a Decoy. [Screenshot](evidence/webstorm-debug-gadget.png). So the gadget now comes on arrival, never before.
 
-The fixes cost little: in 30 scripted matches Precision won 12 instead of 13, and always staying left against robots that cannot learn won 18 instead of 19. The other win counts quoted on this page stayed the same.
+The fixes cost little: in 30 scripted matches Precision won 12 instead of 13, and always staying left against robots that cannot learn won 18 instead of 19. The other win counts stayed the same then. The numbers below are from the current build.
 
 ## The test the scripts missed
 
 A blind agent found the target and tried the circles on the floor but landed no hits in ten seconds. A second reached the core and still thought the opening countdown belonged to them. Those observations led to a clearly separate demo, easier robot targets, an explicit capture marker and separate hit and core counters. An earlier script had been aiming at exact coordinates.
 
-The [scripted matches](proof.js) then got slower reactions and shakier aim. Over the same 30 seeds, always staying left won 2. The same player against robots with learning switched off won 18. Answering each prediction won 19. These are scripts, not visitor statistics. A harsher [stress test](visitors.js) with no dodging lost every lane match with or without learning, so it shows nothing about learning. We publish both.
+The [scripted matches](proof.js) then got slower reactions and shakier aim. In 120 matches, always staying left won 17. The same player against robots with learning switched off won 57. Answering each prediction won 63. These are scripts, not visitor statistics. A harsher [stress test](visitors.js) with no dodging lost every lane match with or without learning, so it shows nothing about learning. We publish both.
 
 ## The screen told people everything at once
 
@@ -78,6 +80,10 @@ Then the lesson had a new fault: the eye opened, the lane went red, and nothing 
 
 For rounds 10 and 11 the reviewers also got a short clip of live play. All six understood both halves, staying and leaving. Three fresh reviewers in round 11 gave 6, 6 and 6.5 of 10 for clarity, and 6, 5 and 6.5 for wanting to play. They still counted eight or nine messages in 26 seconds. Those are not great scores, and they are not hidden.
 
-All eleven rounds are in [LOOK.md](LOOK.md). The reviewers were AI agents, not visitors. The last small fixes, Junie's included, came after round 11 and were not blind-tested.
+## A message that spoiled the trick
+
+Round 13 gave the best scores so far: 7, 7 and 7 of 10 for clarity, 7, 8 and 8 for wanting to play. All three reviewers also named the same worst moment. A player left the red lane in time, and a red "They knew!" popped up just before "Fooled!". The message belonged to a throw made a moment earlier. It read as a failure in the middle of the best move in the game. Now only a player who stays sees it, and the sign changes to "They look the wrong way. Throw!" once you leave.
+
+All thirteen rounds are in [LOOK.md](LOOK.md). The reviewers were AI agents looking at stills and clips, not visitors. That last change came after round 13 and was not blind-tested.
 
 [Build diary](BUILD.md) · [Automated checks](adaptive.test.js) · [Play the game](https://kyisaiah47.dev/hackathons/tryout/)

@@ -68,7 +68,7 @@ export function tick(g, dt) {
             g.move = null;
             g.slide = false;
             // The first lessons are throw, run and the eye. Gadgets wait until those are done, the core is taken
-            // and the sign has said what the golden eye does, so nothing talks over those.
+            // and the sign has said what it is for, so nothing talks over those.
             if (g.bots[0].kind && !g.gear && m.id >= 3 && !learning(g) && (!g.lesson || g.stage || g.claim && g.t > g.claimAt + EYE_LESSON)) {
                 g.gear = ['Shield', 'Decoy', 'Bounce'][p.lane]
             }

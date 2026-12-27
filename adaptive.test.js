@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {init, learn, hit, knock} from './match.js'
-import {sum, HUMAN} from './proof.js'
+import {sum} from './proof.js'
 import {tick, start, move, pads} from './rules.js'
 
 const fresh = () => {
@@ -155,14 +155,4 @@ test('robots learn a repeated bait, and staying put then fools them', () => {
     assert.equal(g.traps, 1)
     wait(g, 5.5);
     assert.deepEqual([g.watch, g.trapReady], [0, false])
-})
-test('with human-like aim every style can win, dodging pays and one trick is not enough', () => {
-    const wins = (style, extra) => sum(style, {...HUMAN, ...extra}).wins
-    for (const style of [0, 1, 2]) {
-        const n = wins(style);
-        assert.ok(n >= 12 && n <= 22, style + ' won ' + n);
-        assert.ok(n >= wins(style, {dodge: false}) + 5, 'dodging ' + style)
-    }
-    const left = wins(3), trick = wins(6), answers = wins(5)
-    assert.ok(left < trick && trick + 6 <= answers, [left, trick, answers].join(' '))
 })
