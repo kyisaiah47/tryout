@@ -336,15 +336,16 @@ export function decor({s, mesh, ring, group, sun}) {
 
     let last = -1
 
-    function react(t, discs, bots, impact) {
-        for (let i = 0; i < fans.length; i++) fans[i].blade.rotation.z = fans[i].angle - t * 1.45
+    /** Wind, clouds and birds follow `air`, which never starts over when a new match does. */
+    function react(t, discs, bots, impact, air = t) {
+        for (let i = 0; i < fans.length; i++) fans[i].blade.rotation.z = fans[i].angle - air * 1.45
         for (let i = 0; i < leaves.length; i++) {
             const l = leaves[i]
-            l.m.rotation.z = l.angle + .089 * Math.sin(t * 1.76 + l.phase)
+            l.m.rotation.z = l.angle + .089 * Math.sin(air * 1.76 + l.phase)
         }
-        for (let i = 0; i < flags.length; i++) flags[i].rotation.z = .32 + .21 * Math.sin(t * 2.6 - i * .83)
-        for (let i = 0; i < clouds.length; i++) clouds[i].position.x = (t * .27 + i * 26 + 17) % 104 - 52
-        birds.position.set((t * .93 + 12) % 70 - 35, 5.47 + .27 * Math.sin(t * .81), -29)
+        for (let i = 0; i < flags.length; i++) flags[i].rotation.z = .32 + .21 * Math.sin(air * 2.6 - i * .83)
+        for (let i = 0; i < clouds.length; i++) clouds[i].position.x = (air * .27 + i * 26 + 17) % 104 - 52
+        birds.position.set((air * .93 + 12) % 70 - 35, 5.47 + .27 * Math.sin(air * .81), -29)
         for (let i = 0; i < covers.length; i++) {
             const cover = covers[i], p = cover.a.position
             if (t < last) {

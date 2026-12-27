@@ -20,7 +20,7 @@ class Logger(SimpleHTTPRequestHandler):
             self.server.finished = True
 
 with TemporaryDirectory() as temp:
-    shutil.copytree(base.parent / 'dist', temp, dirs_exist_ok=True)
+    shutil.copytree(base.parent / os.environ.get('DIST', 'dist'), temp, dirs_exist_ok=True)
     for name in ('soak.js', 'watch.js'):
         shutil.copy(base / name, temp)
     os.chdir(temp)

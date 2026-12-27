@@ -6,8 +6,8 @@ import {makeCore} from './core3d.js'
 import {decor} from './court.js'
 import {makeHud} from './hud.js'
 import {paddles} from './beat.js'
-import {makeEntrance, sceneFor} from './entrance.js'
-import {camera, heroDrop, robotDrop, trick} from './entrance-poses.js'
+import {makeEntrance, sceneFor, QUIET} from './entrance.js'
+import {camera, heroDrop, robotDrop, trick, blend, jog, leave, ease, GLIDE, LEAVE, REST, TITLE, TITLE_SIGN} from './entrance-poses.js'
 import {init, guarded, VOLLEY, habit as noticed} from './match.js'
 import {kit} from './kit.js'
 import {makeProps} from './props.js'
@@ -229,9 +229,44 @@ Object.assign(shaft.material, {transparent: true, depthWrite: false, side: T.Dou
     shaft.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), from.sub(to).normalize())
     shaft.visible = false
 }
-const CAMERA = {y: 7.4, z: 14.4, look: 2.7}
 let landed = null, ended = 0
-const aim = new T.Vector3(), rest = new T.Vector3()
+const aim = new T.Vector3()
+// Everything that could jump when the game moves on: the camera, the player, the sign, the result and the robots.
+// `now` is what the last picture showed, `was` is what it showed when the move began. The next pictures travel
+// from there to wherever the game wants them, so no button can make the court look loaded again.
+const snapshot = () => ({
+    view: {...REST}, hero: {x: 0, z: 4}, face: 0, sign: {x: 0, y: 9.05, s: .92}, card: false, hang: {x: 0, z: 0},
+    bots: bots.map(() => ({show: false, falls: false, kind: '', x: 0, y: 0, z: 0}))
+})
+const now = snapshot(), was = snapshot(), want = {...REST}, wantSign = {...now.sign}
+// The page opens on the title, so a very quick Play leaves from there too.
+if (!practice) {
+    Object.assign(now.view, TITLE)
+    Object.assign(now.sign, TITLE_SIGN)
+    now.face = Math.PI
+}
+const glide = {age: 9, length: 1, fresh: false}
+/** @param fresh whether a new match has replaced the old one, so the old robots have to leave. */
+function depart(length, fresh) {
+    for (const key of ['view', 'hero', 'sign', 'hang']) Object.assign(was[key], now[key])
+    was.face = now.face
+    was.card = now.card
+    now.bots.forEach((b, i) => Object.assign(was.bots[i], b))
+    Object.assign(glide, {age: 0, length, fresh})
+}
+// Without motion the last picture fades out over the next one instead.
+const ghost = document.getElementById('ghost'), FADE = 450
+let fading = 0
+function fade() {
+    ghost.width = canvas.width
+    ghost.height = canvas.height
+    ghost.style.cssText = canvas.style.cssText
+    r.render(s, c)
+    ghost.getContext('2d').drawImage(canvas, 0, 0)
+    ghost.style.opacity = 1
+    ghost.hidden = false
+    fading = performance.now()
+}
 // From high up the end of the street shows as a hard line against the sky. Only then, haze softens it.
 const haze = mesh(s, new T.PlaneGeometry(400, 46), 0xd2e5ee, 0, 11, -119.5, false)
 {
@@ -247,11 +282,11 @@ const haze = mesh(s, new T.PlaneGeometry(400, 46), 0xd2e5ee, 0, 11, -119.5, fals
     haze.visible = false
 }
 /** Is this cover on the line the player is running along? Its solid part stands .7 behind its circle. */
-function crossed(p, i) {
-    if (!g.move) return false
-    const to = pads[g.move.id], x = to.x - g.x, z = to.z - g.z, len = x * x + z * z || 1
-    const f = clamp(((p.x - g.x) * x + (p.z - .7 - g.z) * z) / len, 0, 1)
-    return i !== g.move.id && Math.abs(g.x + x * f - p.x) < 1.75 && Math.abs(g.z + z * f - p.z + .7) < 1.05
+function crossed(p, i, to) {
+    if (!to) return false
+    const at = now.hero, x = to.x - at.x, z = to.z - at.z, len = x * x + z * z || 1
+    const f = clamp(((p.x - at.x) * x + (p.z - .7 - at.z) * z) / len, 0, 1)
+    return i !== pads.indexOf(to) && Math.abs(at.x + x * f - p.x) < 1.75 && Math.abs(at.z + z * f - p.z + .7) < 1.05
 }
 /** What the robots show they know. In a real first round that starts with the lesson about the eye. */
 const habit = g => {
@@ -279,8 +314,11 @@ const roll = board ? makeRoll({T, group, mesh, camera: c}) : null
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('tryout-1') : null
 let sounds, heard = -1, single = false, told = 0, warm = 0
 let crowd = [], latest, clip = [], best = [], mark = 0, lastFrame = -1, lastPacket = 0, until = 0, ctx, current,
-    idle = live, ending = 0, opened = 0, hover = null, settled = 0
+    idle = live, demo = false, ending = 0, opened = 0, hover = null, settled = 0
 const STAY = 12000, WAIT = 20000
+// `match` numbers the matches for the second screen. `empty` is the title: nobody plays and no robot is there.
+let match = 0, quiet = 0, beatAt = 0, source = '', heardKind = ''
+const empty = () => board ? source === 'nobody' : live && idle && !demo
 try {
     crowd = JSON.parse(localStorage.getItem('court-top') || '[]').filter(x => x.day === day() && names.includes(x.name))
     single = oneLevel(location.search, localStorage)
@@ -290,6 +328,8 @@ try {
 /** Plays what the running scene has reached. A sound that is due while the sound is off is not made up for later. */
 function hear() {
     const {kind, age} = entrance
+    if (kind !== heardKind) heard = -1
+    heardKind = kind
     if (kind && age > heard && ctx?.state === 'running')
         for (const x of cues(kind, TRICK[level], calm)) if (x.at > heard && x.at <= age) sounds.play(x.sound, 0, x.i)
     heard = kind ? age : -1
@@ -305,19 +345,27 @@ function publish() {
 }
 
 function reset(attract, next = {}) {
-    if (attract) {
+    if (calm) fade()
+    if (attract || next.demo) {
         level = first;
         visit = newcomer()
     }
+    // Breathing, wind and clouds go on from here. Only the match starts over.
+    drift += g.t
     g = start();
-    // The start screen plays by itself. It must not leave habits behind for the visitor.
+    // The demo plays by itself. It must not leave habits behind for the visitor.
     let seed = 1 + Math.floor(Math.random() * 900)
     // The robot that shows a new trick must be easy to read. The one with the big shield hides half its face.
     if (next.levelUp && seed % 3 === 1) seed++
-    init(g, seed, true, attract ? {} : {level, memory: visit});
+    if (next.demo) init(g, 4)
+    else init(g, seed, true, attract ? {} : {level, memory: visit});
     // Put the first robot in its real place, clear of the core, before the court freezes.
     tick(g, .001);
-    idle = attract;
+    drift -= g.t
+    demo = !!next.demo
+    idle = attract || demo;
+    quiet = performance.now()
+    match++
     // The court waits for the first throw, so nobody loses time reading.
     g.started = false;
     g.lesson = true;
@@ -336,24 +384,26 @@ function reset(attract, next = {}) {
     $id('who').textContent = visit.name;
     ended = 0;
     landed = null
-    drift = 0
-    heard = -1
+    heardKind = ''
     sounds?.stop()
     // Replaces whatever scene was still running.
-    entrance.begin(sceneFor({attract, ...next}))
+    const scenes = sceneFor({attract, ...next})
+    entrance.begin(scenes)
+    if (!calm) depart(GLIDE[scenes[0]], true)
 }
 
 if (channel) channel.onmessage = ({data}) => {
     if (board) {
         if (data.crowd) crowd = data.crowd
         if (data.live) {
-            if (data.live.t < .5) {
+            if (data.live.t < .5 && !data.live.demo) {
                 until = 0;
                 best = []
             }
             latest = data.live;
             lastPacket = performance.now()
         }
+        if (data.title) lastPacket = 0
         if (data.replay?.length) {
             best = data.replay;
             until = -1
@@ -420,6 +470,7 @@ if (live) {
 const turnOver = () => single && g.won
 
 function attract() {
+    if (g.t > 32) return reset(true)
     if (!g.preview) g.preview = {step: 0, run: 2, shot: 1.1}
     const a = g.preview
     if (g.t >= a.run) {
@@ -430,11 +481,6 @@ function attract() {
         const b = g.bots.find(b => b.dead <= g.t);
         if (b) fire(g, b.x, b.z);
         a.shot = g.t + 1.4
-    }
-    if (g.t > 32) {
-        g = start();
-        init(g, 4);
-        lastFrame = -1
     }
 }
 
@@ -468,20 +514,18 @@ function showCard() {
 function booth(ms, frameTime) {
     if (board) {
         if (best.length && (until === -1 || (ms - lastPacket > 12000 && ms - until > 16000))) until = ms + best.length * 85
-        if (ms < until) {
+        const from = ms < until ? 'best' : latest && ms - lastPacket < 1100 ? 'match ' + latest.match : 'nobody'
+        // One picture becomes the next. It never cuts to another court.
+        if (source && source !== from) fade()
+        if (source !== from && from === 'nobody') init(g = start(), 4)
+        source = from
+        if (from === 'best') {
             g = best[Math.max(0, best.length - Math.ceil((until - ms) / 85))];
             showing = 'Best throw, again'
-        } else if (latest && ms - lastPacket < 1100) {
+        } else if (from === 'nobody') showing = 'Press Play to join'
+        else {
             g = latest;
-            showing = 'Playing now  ' + g.score
-        } else {
-            if (!g.preview) {
-                g = start();
-                init(g, 4)
-            }
-            attract();
-            tick(g, frameTime);
-            showing = 'Press Play to join'
+            showing = g.demo ? 'Demo. Press Play to join' : 'Playing now  ' + g.score
         }
         if (crowd[0] && crowd[0].day !== day()) crowd = []
         roll.paint(crowd, showing, fontsReady, ORDER)
@@ -489,10 +533,24 @@ function booth(ms, frameTime) {
         return
     }
     if (!live) return
-    if (idle) attract()
-    if (g.t - lastFrame >= .064) {
+    if (idle && !demo) {
+        if (ms - beatAt > 500) {
+            beatAt = ms
+            channel?.postMessage({title: true})
+        }
+        // Nobody has touched anything for a while, so the game shows itself. Not for those who asked for less motion.
+        if (!calm && !entrance.holds && ms - quiet > QUIET) reset(false, {demo: true})
+        return
+    }
+    if (demo && !entrance.holds) {
+        attract()
+        if (!demo) return
+    }
+    // Until the first throw the court waits, and the second screen has to know that somebody is there.
+    if (g.t - lastFrame >= .064 || ms - beatAt > 500) {
+        beatAt = ms
         lastFrame = g.t;
-        const frame = take(g)
+        const frame = {...take(g), match, demo}
         if (!idle) {
             clip.push(frame);
             if (clip.length > 55) clip.shift()
@@ -505,7 +563,7 @@ function booth(ms, frameTime) {
                 g.after--
             }
         }
-        if (!idle) channel?.postMessage({live: frame})
+        channel?.postMessage({live: frame})
     }
     if (!idle && g.done && !ending) {
         ending = ms + STAY
@@ -576,7 +634,12 @@ function input(e) {
 
 // During a scene a click or key only skips it. It is caught before the court can see it, so it never throws.
 const skip = e => {
-    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || !entrance.press()) return
+    quiet = performance.now()
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+    // During the demo it goes back to the title. Play does not need that: it goes straight into a match.
+    if (demo) return document.activeElement === $id('play') && ['Enter', ' '].includes(e.key) || e.target.closest?.('#play') ? undefined : reset(true)
+    if (!entrance.press()) return
+    if (!entrance.kind) calm ? fade() : depart(GLIDE.skip)
     if (!entrance.kind) sounds?.stop()
     e.preventDefault();
     e.stopPropagation()
@@ -584,6 +647,7 @@ const skip = e => {
 }
 window.addEventListener('pointerdown', skip, true)
 window.addEventListener('keydown', skip, true)
+window.addEventListener('pointermove', () => { if (!demo) quiet = performance.now() })
 
 canvas.onpointerdown = e => {
     canvas.setPointerCapture(e.pointerId);
@@ -617,22 +681,26 @@ window.addEventListener('resize', fit)
 function guide(t, dt) {
     const show = !idle && !g.done && !entrance.holds
     document.body.classList.toggle('start', idle)
+    const air = board ? drift : t + drift
     const line = board ? watching(g) : show ? coach(g) : {}
     for (const d of g.discs) landed = {x: d.x, z: d.z}
-    if (show || board) {
-        sign.level(idle || g.preview ? 0 : g.level || 1)
+    const title = {title: 'TRYOUT', text: 'The robots learn your habits. <b>Can you fool them?</b>'}
+    if (told > performance.now()) sign.paint({title: 'STAFF', text: single ? 'One level per turn: <b>on</b>' : 'One level per turn: <b>off</b>'})
+    else if (empty()) sign.paint(title)
+    else if (demo || g.demo) sign.paint({title: 'DEMO', text: 'Want a go? <b>Press Play</b>'})
+    else if (show || board) {
+        sign.level(g.level || 1)
         hud.board(g, line)
         // A blocked throw is only news while cover is still new.
         if (g.event && !board && (g.event !== 'BLOCKED' || g.stage === 0)) hud.impact(g, landed)
     } else if (entrance.kind === 'first') {
         // The robots land first. Then the board says which level this is.
-        sign.paint(calm || entrance.age > 1.6 ? {name: 'LEVEL ' + level} : {name: 'TRYOUT'})
-    } else if (entrance.kind === 'level') sign.paint({title: 'LEVEL ' + level, text: TRICKS[level]})
-    else if (g.done) sign.paint({name: 'TRYOUT'})
-    else if (told > performance.now()) sign.paint({title: 'STAFF', text: single ? 'One level per turn: <b>on</b>' : 'One level per turn: <b>off</b>'})
-    else sign.paint({title: 'TRYOUT', text: 'The robots learn your habits. <b>Can you fool them?</b>'})
+        sign.paint(calm || entrance.age > 1.6 ? {name: 'LEVEL ' + level} : title)
+    } else if (entrance.kind === 'again') sign.paint({name: 'LEVEL ' + level})
+    else if (entrance.kind === 'level') sign.paint({title: 'LEVEL ' + level, text: TRICKS[level]})
+    else sign.paint({name: 'TRYOUT'})
     sign.light(entrance.kind === 'welcome' && !calm ? entrance.age / .8 : 1)
-    sign.update(t + drift, !show && !board ? 'title' : line.urgent ? 'urgent' : line.win ? 'win' : '')
+    sign.update(air, empty() || demo || g.demo || !show && !board ? 'title' : line.urgent ? 'urgent' : line.win ? 'win' : '')
     g.event = ''
     words.update(t, c, calm)
     if (g.done) words.clear()
@@ -679,6 +747,8 @@ function guide(t, dt) {
         // Cover hides most of a circle, so the one to click draws on top of it.
         m.material.depthTest = !called
         m.renderOrder = called ? 5 : 0
+        // The circles belong to a match, so the title has none.
+        m.visible = !empty()
         m.material.opacity = !gold && (here || loud) ? 1 : 0
         if (gold) m.material.transparent = true
         if (gold && !line.safe) m.scale.setScalar(1.25)
@@ -704,15 +774,15 @@ function guide(t, dt) {
         look: watchingVolley ? g.volley.x : g.x,
         volley: watchingVolley,
         lane: seen.lane,
-        sure: g.done ? 0 : seen.sure,
+        sure: g.done || empty() ? 0 : seen.sure,
         // Once they have been fooled in the first round, that lane costs nothing any more.
         locked: (g.stage === 2 || watchingVolley && g.volley.done !== 'fooled') && !g.done,
         free: watchingVolley && g.volley.done === 'fooled',
         charged: g.charged ? t - g.charged : -1,
         fooled: left > 0 && left <= 1.5 ? 1 - left / 1.5 : 0,
-        bots: g.bots.map(b => ({x: b.x, z: b.z, up: !watchingVolley && b.dead <= t && !g.done}))
+        bots: g.bots.map(b => ({x: b.x, z: b.z, up: !watchingVolley && b.dead <= t && !g.done && !empty()}))
     })
-    core.update(t + drift, dt, {
+    core.update(air, dt, {
         state: g.stage && g.core <= 0 ? 'lost' : g.claim ? 'held' : g.hits >= 3 ? 'open' : 'locked',
         power: g.core,
         hits: Math.min(3, g.hits),
@@ -734,19 +804,31 @@ function draw(ms) {
         }
     }
     last = ms;
-    if (!board && ms >= (g.freeze || 0) && !entrance.holds && (practice || g.started || idle)) {
+    if (!board && ms >= (g.freeze || 0) && !entrance.holds && (practice || g.started || demo)) {
         for (let left = dt; left > 0; left -= 1 / 60) tick(g, Math.min(1 / 60, left))
-    }
+    } else if (board || !entrance.holds && !(ms < g.freeze)) drift += Math.min(dt, .05)
+    let part = Math.min(dt, .05)
     if (entrance.holds) {
         // A slow first frame, while the page loads, must not eat the scene.
         // Nor does it begin before the page draws evenly.
         if (warm < 3) warm = dt > 0 && dt < .034 || ms - began > 1500 ? warm + 1 : 0
-        const part = warm < 3 ? 0 : Math.min(dt, .05)
+        if (warm < 3) part = 0
         drift += part
         hear()
         if (entrance.step(part)) opened = ms
     }
+    glide.age += part
     booth(ms, dt)
+    if (fading) {
+        ghost.style.opacity = 1 - ease((ms - fading) / FADE)
+        if (ms - fading > FADE) {
+            ghost.hidden = true
+            fading = 0
+        }
+    }
+    // On the second screen the match time jumps with every packet, so the air has its own clock there.
+    const nobody = empty(), air = board ? drift : g.t + drift
+    const moving = glide.age < glide.length, way = moving ? glide.age / glide.length : 1
     const scene = entrance.kind, moment = entrance.age, act = scene === 'level' ? calm ? still[level] : trick(TRICK[level], moment) : null
     let t = g.t, impact = g.burst, age = impact ? t - impact.t : 99
     if (impact && g.lastImpact !== impact) {
@@ -758,26 +840,40 @@ function draw(ms) {
     // At the end the camera walks up to the player, and the result drops in beside them.
     ended = live && g.done && !idle ? T.MathUtils.damp(ended, 1, calm ? 60 : 4, dt) : 0
     const mix = (a, b) => a + (b - a) * ended, side = g.x - 2.25
-    c.position.set(mix(g.x * .18, side), mix(CAMERA.y + kick * .5, 4.3), mix(CAMERA.z + .7 + kick, g.z + 9))
-    c.lookAt(mix(g.x * .18, side), mix(CAMERA.look, 2.95), mix(-1.7, g.z))
-    const shot = scene && !calm ? camera(scene, moment, TRICK[level]) : null
-    haze.visible = scene === 'first' && !calm
-    haze.material.opacity = shot ? Math.min(1, shot.k * 2) : 0
-    if (shot?.k) {
-        c.position.lerp(aim.set(shot.x, shot.y, shot.z), shot.k)
-        c.lookAt(aim.set(shot.lx, shot.ly, shot.lz).lerp(rest.set(g.x * .18, CAMERA.look, -1.7), 1 - shot.k))
+    if (nobody) Object.assign(want, TITLE)
+    else {
+        want.x = want.lx = mix(g.x * .18, side)
+        want.y = mix(REST.y + kick * .5, 4.3)
+        want.z = mix(REST.z + kick, g.z + 9)
+        want.ly = mix(REST.ly, 2.95)
+        want.lz = mix(REST.lz, g.z)
     }
-    // With reduced motion the camera stays where it is and the picture fades in.
-    canvas.style.opacity = calm && scene ? Math.min(1, moment / .45).toFixed(2) : ''
+    const shot = scene === 'level' && !calm ? camera(scene, moment, TRICK[level]) : null
+    if (shot) for (const key in want) want[key] += (shot[key] - want[key]) * shot.k
+    const at = blend(now.view, was.view, want, way)
+    c.position.set(at.x, at.y, at.z)
+    c.lookAt(at.lx, at.ly, at.lz)
+    haze.material.opacity = clamp((at.y - 8) / 6, 0, 1)
+    haze.visible = haze.material.opacity > 0
     c.updateMatrixWorld()
-    const jog = act?.run
-    hero.root.position.set(jog ? jog.x : g.x, 0, jog ? jog.z : g.z)
+    // A run to the next lesson, or the way home from where the last match ended.
+    const home = moving && jog(was.hero, act?.run || g, glide.fresh ? glide.age / Math.min(1, glide.length) : way)
+    const run = home || act?.run
+    now.hero.x = run ? run.x : g.x
+    now.hero.z = run ? run.z : g.z
+    hero.root.position.set(now.hero.x, 0, now.hero.z)
+    // On the title the player looks at whoever stands there, and turns to the court on the way down.
+    const front = nobody ? Math.PI : 0
+    now.face = moving ? was.face + (front - was.face) * ease(nobody ? way * 2 - 1 : way * 1.4) : front
+    hero.root.rotation.y = now.face
     if (t < thrownAt) thrownAt = -9
     for (const d of g.discs) thrownAt = Math.max(thrownAt, d.t)
     const to = g.move && pads[g.move.id]
+    // Upright on the title, behind cover once the robots are coming.
+    const upright = nobody || moving && glide.fresh && was.face > 1 && way < .6
     hero.pose({
-        t: t + drift, dt, pack: g.gear === 'Shield' || g.gear === 'Bounce', peek: g.peek, moving: jog ? jog.moving : !!g.move, sliding: jog ? jog.sliding : !!g.slide,
-        dx: jog ? jog.dx : to ? to.x - g.move.x : 0, dz: jog?.moving ? jog.dz : to ? to.z - g.move.z : -1,
+        t: air, dt, pack: g.gear === 'Shield' || g.gear === 'Bounce', peek: upright ? .8 : g.peek, moving: run ? run.moving : !!g.move, sliding: run ? run.sliding : !!g.slide,
+        dx: run ? run.dx : to ? to.x - g.move.x : 0, dz: run?.moving ? run.dz : to ? to.z - g.move.z : -1,
         throwAge: act ? act.throwAge : g.done ? 99 : t - thrownAt, hurtAge: g.hitAt && t >= g.hitAt ? t - g.hitAt : 99,
         won: !!g.done && !!g.won, lost: !!g.done && !g.won
     })
@@ -818,8 +914,22 @@ function draw(ms) {
     bots.forEach((a, i) => {
         const b = g.bots[i], shot = volleyPose?.shots[i]
         const aiming = !!shot?.active, recoil = aiming ? volleyPose.recoil : 0
-        const drop = scene === 'first' && !calm && b ? robotDrop(scene, i, moment, b.dead <= t) : null
-        a.visible = !!b && (drop ? drop.show : b.dead <= t);
+        const drop = ['first', 'again', 'demo'].includes(scene) && !calm && b ? robotDrop(scene, i, moment, b.dead <= t) : null
+        a.visible = !!b && !nobody && (drop ? drop.show : b.dead <= t);
+        const old = was.bots[i], here = now.bots[i]
+        // A robot of the match before, or one that a skip has sent away, flies off instead of being gone at once.
+        if (moving && old.show && glide.age < LEAVE && (glide.fresh || !a.visible)) {
+            beam[i].visible = incoming[i].visible = false
+            tumbling(i, false)
+            a.visible = true
+            a.scale.setScalar(1.2)
+            a.rotation.set(0, 0, 0)
+            a.position.set(old.x, old.y + leave(glide.age, old.falls), old.z)
+            a.children[0].material.color.setHex(shellColors[old.kind] || red)
+            dressed[i].show(old.kind, {t, hp: 9})
+            return void Object.assign(here, {show: true, falls: old.falls, kind: old.kind, x: old.x, y: a.position.y, z: old.z})
+        }
+        here.show = false
         beam[i].visible = !aiming && !!b && a.visible && b.next - t < .65 && !g.done
         if (beam[i].visible) aimBeam(beam[i], b)
         incoming[i].visible = beam[i].visible
@@ -833,7 +943,7 @@ function draw(ms) {
         if (b) a.children[0].material.color.setHex(shellColors[b.kind] || red)
         if (!a.visible) {
             const f = (t - b?.impact) / .47
-            if (!(f >= 0 && f < 1) || g.done || drop) return
+            if (!(f >= 0 && f < 1) || g.done || drop || nobody) return
             tumbling(i, true)
             a.visible = true
             knocked.t = b.impact
@@ -849,19 +959,27 @@ function draw(ms) {
             const drift = outer ? -Math.sign(b.x) * Math.min(1.1, Math.abs(b.x) - 4) * arc : 0
             a.rotation.x = spin
             a.position.set(b.x + drift, height - h * Math.cos(spin), depth - h * Math.sin(spin))
+            Object.assign(here, {show: true, falls: true, kind: b.kind, x: a.position.x, y: a.position.y, z: a.position.z})
             return
         }
         tumbling(i, false)
         const yaw = aiming ? shot.yaw : 0
-        a.rotation.z = aiming ? 0 : Math.sin(4 * (t + drift) + i) * .09
+        a.rotation.z = aiming ? 0 : Math.sin(4 * air + i) * .09
         a.rotation.y = yaw
-        a.position.set((aiming ? shot.x : b.x) - .55 * recoil * Math.sin(yaw), aiming ? (b.kind === 'Rusher' ? .45 : .04) : (g.stage === 2 ? .52 : .22) + .1 * Math.sin((t + drift) * 5 + i),
+        a.position.set((aiming ? shot.x : b.x) - .55 * recoil * Math.sin(yaw), aiming ? (b.kind === 'Rusher' ? .45 : .04) : (g.stage === 2 ? .52 : .22) + .1 * Math.sin(air * 5 + i),
             b.z - .55 * recoil * Math.cos(yaw))
         if (drop) {
             // The ones that only say hello land in the lanes the first robot leaves free.
             if (b.dead > t) a.position.x = [-6.6, 0, 6.6].filter(x => Math.abs(x - g.bots[0].x) > 3)[i - 1] ?? 6.6
             a.position.y += drop.y
         }
+        // After a skip it lands from where it was, or comes in quickly if it had not shown up yet.
+        if (moving && !glide.fresh) {
+            const k = 1 - ease(way)
+            if (old.show && old.kind === b.kind) a.position.lerp(aim.set(old.x, old.y, old.z), k)
+            else a.position.y += 12 * k
+        }
+        Object.assign(here, {show: true, falls: false, kind: b.kind, x: a.position.x, y: a.position.y, z: a.position.z})
         if (act && !i) a.rotation.x = -.35 * act.flash
         const attack = !g.done && attacking(g, b)
         const hop = b.batted ? (t - b.batted) / .55 : 1
@@ -918,23 +1036,34 @@ function draw(ms) {
         const foreground = showTarget && p.z > v.z + .55 && p.z < v.z + 5.5 && Math.abs(p.x - v.x) < 2.6
             || showCardboard && p.z > decoy.z + .55 && p.z < decoy.z + 5.5 && Math.abs(p.x - decoy.x) < 2.6
         const low = p.z > g.z + .55 && (ended > .02 || Math.abs(p.x - g.x) < 2.3 && p.z - g.z < 5.5)
+            // On the title nothing stands in front of the player, and it stays down until they have turned and stepped off.
+            || i === g.pad && (nobody || moving && now.face > 1.2)
             // Cover in the way of a run ducks too, so nobody runs through a solid box.
-            || crossed(p, i)
+            || crossed(p, i, home?.moving ? g : g.move && pads[g.move.id])
             // The gold circle lies behind its own cover, so that cover lies down while the sign sends you there.
             || i === 10 && g.coach?.line?.id === 'core' && !g.done
         ring.parent.scale.y = T.MathUtils.damp(ring.parent.scale.y, foreground ? .008 : low ? .16 : 1, calm ? 60 : 11, dt)
     })
-    pennant.root.visible = ended > .02
     // The sign moves into the open sky beside the result, the same size from every cover.
     const far = c.position.z + 17.2
-    sign.root.position.set(mix(0, side + .425 * far), mix(9.05, 4.3 + .163 * far), -17.2)
-    sign.root.scale.setScalar(mix(.92, .0236 * far))
-    if (pennant.root.visible) {
+    wantSign.x = mix(0, side + .425 * far)
+    wantSign.y = mix(9.05, 4.3 + .163 * far)
+    wantSign.s = mix(.92, .0236 * far)
+    if (nobody) Object.assign(wantSign, TITLE_SIGN)
+    blend(now.sign, was.sign, wantSign, way)
+    sign.root.position.set(now.sign.x, now.sign.y, -17.2)
+    sign.root.scale.setScalar(now.sign.s)
+    // The result is pulled up on its ropes when the next player or match begins.
+    const lift = moving && was.card && !ended ? glide.age / LEAVE : 1
+    now.card = pennant.root.visible = ended > .02 || lift < 1
+    if (now.card) {
         // Close to the camera, so no plant can stand in front of it.
-        pennant.root.position.set(g.x - 3.45, 0, g.z + 4.7)
-        pennant.update(ended ? (ms - settled + 700) / 1000 : 0, ms / 1000, calm)
+        if (ended) Object.assign(now.hang, {x: g.x - 3.45, z: g.z + 4.7})
+        pennant.root.position.set(now.hang.x, 0, now.hang.z)
+        pennant.update(ended ? (ms - settled + 700) / 1000 : 9, ms / 1000, calm)
+        if (!ended) pennant.root.position.y += 9 * lift ** 2
     }
-    react(t, g.discs, g.bots, impact)
+    react(t, g.discs, g.bots, impact, air)
     if (ctx?.state === 'running' && !idle && !g.done) {
         if (g.move && !g.slide && t > (g.stepAt || 0)) {
             tone(ctx, 130, 45, .078);
@@ -975,9 +1104,10 @@ async function open() {
     } catch (e) {
         console.warn('Warm-up skipped', e)
     }
-    began = performance.now()
+    quiet = began = performance.now()
     if (live) $id('intro').hidden = !idle
-    requestAnimationFrame(draw)
+    // At once, so the warm-up picture never reaches the screen.
+    draw(began)
 }
 open()
 
@@ -1008,6 +1138,12 @@ window.readScene = () => ({
     beats: g.beats || 0,
     offbeat: g.offbeat || 0,
     idle,
+    demo: demo || !!g.demo,
+    title: empty(),
+    // How far the camera and the player moved since the last picture was taken, for the checks.
+    view: {...now.view},
+    hero: {...now.hero},
+    shown: now.bots.map(b => ({...b})),
     text: $('#line').textContent,
     word: hud.word,
     line: g.coach?.line?.id,

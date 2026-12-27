@@ -42,21 +42,21 @@ if (process.env.SHOTS) {
     await say('a click skips and does not throw', s => !s.scene && !s.started && !s.shots && s.t < .01)
     const bot = await page.evaluate(() => { const b = readScene().bots.find(b => b.up), r = document.querySelector('main').getBoundingClientRect(); return [r.x + b.at[0] * r.width, r.y + b.at[1] * r.height] })
     await page.mouse.click(...bot); await say('the next click throws', s => s.started && s.shots === 1)
-    await press('home'); await say('back to the welcome screen', s => s.idle && s.scene === 'welcome' && !s.shots)
+    await press('home'); await say('back to the welcome screen', s => s.idle && s.scene === 'home' && !s.shots)
     await press('play'); await page.waitForTimeout(500); await page.keyboard.press('a')
     await say('a key skips too', s => !s.scene && !s.started && !s.shots)
     await press('home'); await press('play'); await page.waitForTimeout(700); await press('home')
-    await say('home during a scene leaves nothing behind', s => s.idle && s.scene === 'welcome' && !s.known)
-    await page.waitForTimeout(2600); await say('the demo match plays after it', s => s.idle && !s.scene && s.t > .3)
+    await say('home during a scene leaves nothing behind', s => s.idle && s.scene === 'home' && !s.known)
+    await page.waitForTimeout(2600); await say('the title stays a title: no match runs behind it', s => s.idle && !s.scene && s.t < .01)
     await press('play'); await page.mouse.dblclick(800, 330); await say('a double click on Play does not skip or throw', s => s.scene === 'first' && !s.shots)
     await page.waitForFunction(() => !readScene().scene); await page.waitForTimeout(700)
     await say('after a full scene the match still waits for the first throw', s => !s.idle && !s.started && s.t < .01)
-    await press('again'); await say('an immediate replay has no scene', s => !s.scene && !s.idle && !s.started)
+    await press('again'); await say('an immediate replay is one short move', s => s.scene === 'again' && !s.idle && !s.started)
 } else {
     await page.goto(url)
-    for (let i = 0; i < 6; i++) { await press('home'); await page.waitForTimeout(2400); await press('play'); await page.waitForTimeout(3200) }
+    for (let i = 0; i < 6; i++) { await press('home'); await page.waitForTimeout(2400); await press('play'); await page.waitForTimeout(3000); await press('again'); await page.waitForTimeout(1500) }
     globalThis.kept = await page.evaluate(() => scenes)
-    for (const level of [2, 3]) { await page.goto(url + '?level=' + level); await waitScene('welcome'); for (let i = 0; i < 4; i++) { await press('play'); await page.waitForTimeout(3000); await press('home'); await page.waitForTimeout(200) } globalThis.kept.push(...(await page.evaluate(() => scenes)).map(s => ({...s, kind: s.kind + ' L' + level}))) }
+    for (const level of [2, 3]) { await page.goto(url + '?level=' + level); await waitScene('welcome'); for (let i = 0; i < 4; i++) { await press('play'); await page.waitForTimeout(5400); await press('home'); await page.waitForTimeout(1700) } globalThis.kept.push(...(await page.evaluate(() => scenes)).map(s => ({...s, kind: s.kind + ' L' + level}))) }
 }
 const data = process.env.SPEED ? [] : await page.evaluate(() => scenes)
 const table = {}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {makeEntrance, sceneFor, DOUBLE} from './entrance.js'
+import {makeEntrance, sceneFor, DOUBLE, QUIET} from './entrance.js'
 import {LENGTH} from './entrance-poses.js'
 
 const run = (e, seconds) => { let ends = 0; for (let t = 0; t < seconds; t += 1 / 60) ends += e.step(1 / 60); return ends }
@@ -32,26 +32,47 @@ test('a double click on Play neither skips nor throws', () => {
     assert.equal(e.press(), true)
     assert(e.holds)
 })
-test('the welcome scene never takes a press, so Play works at once', () => {
+test('scenes behind the buttons never take a press, so Play works at once', () => {
     const e = makeEntrance()
-    e.begin('welcome')
-    assert.equal(e.press(), false)
+    for (const kind of ['welcome', 'home', 'demo']) {
+        e.begin(kind)
+        run(e, .5)
+        assert.equal(e.press(), false)
+        assert(e.holds)
+    }
 })
-test('a new scene, or none, replaces a half-played one', () => {
+test('scenes follow each other and end once; one press skips all that is left', () => {
     const e = makeEntrance()
-    e.begin('first')
+    e.begin(sceneFor({levelUp: true}))
+    run(e, LENGTH.first + .1)
+    assert.equal(e.kind, 'level')
+    assert.equal(run(e, 5), 1)
+    e.begin(sceneFor({replay: true, levelUp: true}))
+    run(e, .5)
+    assert.equal(e.press(), true)
+    assert.deepEqual([e.kind, e.holds, e.press()], ['', false, false])
+})
+test('new scenes, or none, replace half-played ones', () => {
+    const e = makeEntrance()
+    e.begin(sceneFor({levelUp: true}))
     run(e, 1)
     e.begin(sceneFor({attract: true}))
-    assert.deepEqual([e.kind, e.age], ['welcome', 0])
-    e.begin(sceneFor({replay: true}))
+    assert.deepEqual([e.kind, e.age], ['home', 0])
+    run(e, 5)
+    assert(!e.holds)
+    e.begin('')
     assert.deepEqual([e.kind, e.holds, e.age], ['', false, 0])
 })
-test('a new player gets the swoop, a replay nothing, a new level its trick', () => {
-    assert.equal(sceneFor({}), 'first')
-    assert.equal(sceneFor({replay: true}), '')
-    assert.equal(sceneFor({replay: true, levelUp: true}), 'level')
+test('every way in has its own scenes', () => {
+    assert.deepEqual(sceneFor({attract: true}), ['home'])
+    assert.deepEqual(sceneFor({demo: true}), ['demo'])
+    assert.deepEqual(sceneFor({}), ['first'])
+    assert.deepEqual(sceneFor({levelUp: true}), ['first', 'level'])
+    assert.deepEqual(sceneFor({replay: true}), ['again'])
+    assert.deepEqual(sceneFor({replay: true, levelUp: true}), ['again', 'level'])
 })
+test('the demo waits for a quiet half minute', () => assert.equal(QUIET, 30000))
 test('reduced motion makes them shorter', () => {
     const a = makeEntrance(true), b = makeEntrance()
-    for (const kind of ['welcome', 'first', 'level']) { a.begin(kind); b.begin(kind); assert(a.length < b.length) }
+    for (const kind of Object.keys(LENGTH)) { a.begin(kind); b.begin(kind); assert(a.length > 0 && a.length < b.length) }
 })

@@ -60,6 +60,11 @@
         cursor: crosshair
     }
 
+    /* The last picture, fading out over the next one, for visitors who asked for less motion. */
+    #ghost {
+        pointer-events: none
+    }
+
     [hidden] {
         display: none !important
     }
@@ -324,6 +329,7 @@
 </style>
 <main>
     <canvas></canvas>
+    <canvas id=ghost hidden></canvas>
     <p id=line aria-live=polite></p>
     <details>
         <summary>Adjust feel</summary>

@@ -133,6 +133,9 @@ test('cues follow contact frames, sign change and scene lengths', () => {
     check('welcome', '', [['land', contact(t => !heroDrop('welcome', t).y, LENGTH.welcome)]])
     check('first', '', [...[0, 1, 2].map(i => ['robot',
         contact(t => !robotDrop('first', i, t, true).y, LENGTH.first), i]), ['flip', 1.6]])
+    check('again', '', [['robot', contact(t => !robotDrop('again', 0, t, true).y, LENGTH.again)]])
+    check('home', '', [])
+    check('demo', '', [])
     check('level', 'beat', [['level', 0], ['hit', contact(t => trick('beat', t).flash, LENGTH.level)],
         ['bat', contact(t => trick('beat', t).bat, LENGTH.level)]])
     check('level', 'route', [['level', 0], ['mark', contact(t => trick('route', t).mark, LENGTH.level)],

@@ -127,26 +127,112 @@ Highest level first, then points. Points alone would be unfair, because later le
 11. https://publikationen.bibliothek.kit.edu/1000171104/152952099
 12. https://arxiv.org/pdf/2512.11902
 
-## The entrance
+## The title, and every way into a match
 
-| Scene | Length | Skip | Why |
+**What was wrong.** The start screen showed the match court. Play then reset it, moved the camera and dropped robots into the same court, so the same place seemed to load twice.
+
+**What it is now.** The title is its own low view: the player stands facing you under a big TRYOUT sign, with no robots, no floor rings and no match running. Play is one camera move from there up over the court, while the player turns round. The robots appear for the first time during that move.
+
+| Way in | What you see | Length | Skip |
 |---|---|---|---|
-| Welcome: the sign lights up, the player lands on the roof | 2.0 s, Play works at once | Play | The contest asks for "a complete, coherent product experience" (a) |
-| First match: camera swoops down, robots drop in, "Level 1" | 2.6 s | any click or key | "Capture the excitement of esports" (b); players get it within seconds (c) |
-| Level 2: one disc hits, the second at the same beat is batted away | 2.5 s | any click or key | Shows the trick instead of telling it (6, c) |
-| Level 3: the player runs, a red ring waits at the next cover, the disc lands there, the player turns away | 2.5 s | any click or key | Same |
-| "Again" on the same level | none | | Keeps the queue moving (b) |
+| Page opens | Sign lights up, the player lands. Only here, once | 2.0 s, Play works at once | Play |
+| Play | One move from the title to the court, robots drop in, "Level 1" | 2.6 s | any click or key |
+| Again, next level | The result is pulled up, the player runs back to the start, the camera follows | 1.25 s | any click or key |
+| Level 2 and 3 (also by link) | The same, then the new trick is shown once | + 2.4 s | any click or key |
+| New player, or 12 s on the result card | One move back to the title | 1.6 s, Play works at once | Play |
+| Demo | Title, 30 s without a move, click or key, then the same move down. Marked "DEMO" for 32 s, then back to the title | 2.4 s | click or key returns to the title, Play plays |
+| Second screen | Follows the first with a soft fade | 0.45 s | |
+| Reduced motion | Every way in is a soft fade, the camera never travels | 0.45 to 1 s, 1.5 s for a trick | same |
 
-The skipping click never throws. A second click within 0.25 s of Play counts as a double click and does nothing. Timer, score and learning wait until the scene ends. With reduced motion the camera stays still and the picture fades in (0.5, 1 and 1.5 s). Everything is skippable because of (d), an opinion piece. Effects stay small because of (e), of which we read only the abstract.
+The skipping click never throws. A second click within 0.25 s of Play counts as a double click. Score, timer and learning wait until the scene ends.
 
-The game draws everything once before the first scene starts, so the player's landing no longer stutters. Landing, robots, sign and level-up have their own sounds, made in code, and follow the sound button. Browsers allow sound only after a click, so the very first welcome is silent.
+### What each finding changes
+
+| What we do | Source | What it shows | Kind |
+|---|---|---|---|
+| One unbroken move, no cut | [A] Rahimi, Banigan, Ragan 2019 | People pointed back to where things were clearly better after an animated move than after a jump | Measured: 4 small tests with a VR headset, 16 to 18 students each |
+| Same | [B] Lee, Asente, Stuerzlinger | Some moving transitions help people keep their bearings, an instant change can lose them | Measured: 16 and 18 people, VR. The authors ask for a repeat |
+| Same | [C] Knight Dreams, 9th in js13k 2023 (read in its code) | Title lies over the real scene. After the key press the camera moves to its start point, then play begins | A placed contest entry |
+| Same | [D] AV Club on God of War (2018) | One shot "from the moment you hit start" | Feature, opinion |
+| Same | [E] SUPERJUMP on title screens | Calls going from title into the game without a break a recent trend | Opinion |
+| Same | [F] Nathan Lovato on game intros | Journey's menu "flows nicely into the game's introduction and gameplay" | Maker advice |
+| Title is a different view of the same place | [G] DR1V3N WILD, 8th in js13k 2024 (read in its code) | Same world from a raised camera with the player's car hidden. One press starts | A placed contest entry |
+| Camera mostly travels, turns little | [A] | Turning confused everyone. Moving and turning together was worse than moving alone | Measured, VR |
+| Never ignore the player | [H] Koncewicz, Smooth Transitions | Helplessness comes from "ignoring player input" | Opinion |
+| Everything skippable | [F] "skippable in an instant", (d) | | Maker advice, opinion |
+| Reduced motion fades | [I] WCAG 2.2, 2.3.3 | Motion set off by a press can be switched off. A fade is not motion | Web standard, highest level (AAA) |
+| Same | [A] | Animated moves gave the most motion sickness in a headset | Measured, VR |
+| Big "Play" on a still title | [J] MAGFest booth, 74 hours | People watched an intro for about ten seconds and left. "Click LMB to play!" worked much better | Maker experience |
+| Demo match when nobody plays | [K] Angstadt | A game that sits on its menu draws fewer people | Maker experience |
+| Same | [L] Deighan, NES games | The demo starts from the main screen when nobody presses | Maker how-to |
+| 30 s wait | [J] reset after 30 s, [M] kiosk software: default 30 s, advises 30 to 60 | **About resetting, not about a demo** | Experience, seller's advice. Weak |
+| Demo clearly marked, with "Press Play to join" | [N] Te Papa museum | Visitors took a screensaver for the exhibit. Asks for a clear call to action and a short loop | Museum guideline |
+| Effects stay small, sound marks a hit | [11], full text now read | Feedback for success helped. Big effects for merely acting lowered the feeling of being good at it | Measured, 1,699 people, one online game |
+
+**How other games do it.** One continuous move or the same scene: God of War, Journey, Knight Dreams, DR1V3N WILD (which does rebuild on start), Casual Crusade ([3rd, js13k 2023](https://github.com/anttihaavikko/casual-crusade), the same board behind the start button). A separate title with a wipe: Non-Mewtonian Cat (7th, 2025) and Bubble Burst (9th, 2024). So both win prizes. We chose the move because the complaint was about loading twice. We found no placed entry with a demo match that plays itself.
+
+**Weak or missing**
+- No study measures this for a flat screen, a mouse and a two-minute booth game. The measured ones used headsets and few people.
+- Nothing measures how long to wait before a demo. 30 s is borrowed.
+- **No source for the demo's length (32 s).** It shows one round and is easy to change.
+- We could not open one Alto's Odyssey review and dropped it.
+
+## Audit: does every change in the three-level version have a reason?
+
+"Strong" means measured with people, a contest rule or a web standard, and close to what we do. "Weak" means maker advice, opinion, or a study of something else.
+
+| Change | Source | How good |
+|---|---|---|
+| Robots that learn more than one habit | [10] 44 people preferred the enemy that learns. Judging point: quality of the idea | Strong, though [10] is a poster |
+| Sign and card say what was learned | [9] 120 people | Strong |
+| Three fixed levels, no hidden adjusting | [2] 31 people: adjusting not clearly better. [1] [4] [7] | Weak (small study, maker advice) |
+| One new trick per level, older ones stay | [7] [8] | Weak |
+| Level 2, the beat and gold paddles | [4] [5] for a warned enemy habit. Nothing on timing itself | Weak |
+| Level 3, the route and red ring | [4] [5] [8]. Nothing on routes itself | Weak |
+| Warning before every trick | [5] | Weak |
+| No robot throws in the first ten seconds | [6] | Weak |
+| One line on the sign at a time | [11] only warns about too much feedback | Weak |
+| Next level from the card in one click | [1], judging point: reasons to play again | Weak |
+| One level per turn at a booth | Contest limit of 3 minutes for a session, [J] | Strong |
+| Title as its own view, one move into play | [A] to [G] | Weak to strong: measured, but in headsets |
+| Reduced motion fades | [I] [A] | Strong |
+| Any click or key skips | [F] [H] (d) | Weak |
+| Robots drop in one by one | [6] and (c): meet them before they matter | Weak |
+| Level 2 and 3 openings show the trick | [6] (c) | Weak |
+| Sounds for landing, robots, sign, level-up | [11] supports sound for success only | Weak |
+| Demo after 30 s | [J] [K] [L] [M] [N] | Weak |
+| **Player drops from the sky when the page opens** | **None found** | **None** |
+| **Demo length, 32 s** | **None found** | **None** |
+| **Score list: highest level first** | **None found.** Reason: later levels give more points | **None** |
+| **Longer rest (32 s) after the ring catches you, paddles rest two throws** | **No outside source.** Our own scripted matches: without the longer rest, scripts that ignored the ring won 0 to 3% | **None, own numbers only** |
+
+Proposals for the four "none" rows. Nothing was removed.
+1. **Landing on page open:** cut it. Let the player already stand ready while the sign lights up. That matches the title in [C] and [G], where nothing has to arrive first, and leaves one thing less to see twice.
+2. **Demo length:** keep 32 s until real visitors can be watched. [N] only says "brief".
+3. **Score list:** keep. Later levels give more points, so points alone would favour them too, only without saying so.
+4. **Longer rest:** keep. It is balance, tested with scripts, and Isaiah asked for no balance change.
+
+## Notes on these scenes
+
+The game draws everything once before the first picture is shown, so the landing does not stutter. Browsers allow sound only after a click, so the first welcome is silent.
 
 A turn is at most 2.6 s + 2 min 15 s + 12 s for the card: about 2 min 30 s, plus the time a player waits before the first throw.
 
-`node tools/entrance.mjs OUT` checks skip, replay and reset. `SPEED=1` measures frame times, `SHOTS=1` takes pictures.
+`node tools/ways.mjs URL OUT` walks through every way in, measures every frame for jumps and makes picture strips. `node tools/second.mjs URL OUT` does the second screen. `node tools/entrance.mjs OUT` checks skip, replay and reset; `SPEED=1` measures frame times.
 
-a. https://cloud9.devpost.com/rules
-b. https://cloud9.devpost.com/details/submission-specifics
-c. https://www.gamedeveloper.com/business/how-to-make-people-play-your-game-during-a-convention
-d. https://www.gamedeveloper.com/design/splash-screens-are-wrong
-e. https://spiral.imperial.ac.uk/entities/publication/253c32f5-d124-4a23-88b5-9aaaf114608d
+A. https://www.cise.ufl.edu/~eragan/papers/Rahimi_TVCG2019.pdf
+B. https://vvise.iat.sfu.ca/user/data/papers/multiscaletransitions.pdf
+C. https://github.com/jani-nykanen/knight-dreams (`game.ts`, `camera.ts`)
+D. https://avclub.com/god-of-war-declares-its-cinematic-ambitions-with-an-inc-1825525563
+E. https://www.superjumpmagazine.com/the-unappreciated-beauty-of-the-title-screen/
+F. https://www.gamedeveloper.com/design/how-to-create-immersive-game-intros
+G. https://js13kgames.com/2024/games/dr1v3n-wild and https://github.com/KilledByAPixel/Drive13K (`game.js`)
+H. https://gamedeveloper.com/design/smooth-transitions
+I. https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html
+J. https://www.gamedeveloper.com/business/how-we-ran-our-booth-at-magfest-for-74-hours-straight
+K. https://gamedeveloper.com/business/how-to-show-your-game-at-a-conference-trade-show
+L. https://www.gamedeveloper.com/programming/handsome-meat-creating-an-attract-mode-for-nes-games
+M. https://support.kioskgroup.com/article/991-idle-time-limit
+N. https://dls.tepapa.govt.nz/_pages/principles/screensaver/
+
+From the first version: a. https://cloud9.devpost.com/rules , b. https://cloud9.devpost.com/details/submission-specifics , c. https://www.gamedeveloper.com/business/how-to-make-people-play-your-game-during-a-convention , d. https://www.gamedeveloper.com/design/splash-screens-are-wrong (opinion). The former (e) is the same paper as [11].

@@ -9,6 +9,7 @@ export function cues(kind, name, calm) {
         for (let i = 0; i < 3; i++) cue(1 + i * .25, 'robot', i)
         cue(1.6, 'flip')
     }
+    if (kind === 'again') cue(.85, 'robot')
     if (kind === 'level' && name === 'beat') {
         cue(.55, 'hit')
         cue(1.35, 'bat')

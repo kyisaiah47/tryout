@@ -1,13 +1,42 @@
-export const LENGTH = {welcome: 2, first: 2.6, level: 2.4}
+export const LENGTH = {welcome: 2, home: 1.6, demo: 2.4, first: 2.6, again: 1.25, level: 2.4}
+/** How long the camera travels in each of them. After a skip it still travels, only faster. */
+export const GLIDE = {home: 1.6, demo: 2.2, first: 2.2, again: 1, skip: .3}
+/** The camera: where it stands and the point it looks at. */
+export const REST = {x: 0, y: 7.4, z: 15.1, lx: 0, ly: 2.7, lz: -1.7}
+export const TITLE = {x: 2.4, y: 2.6, z: 12, lx: 2.4, ly: 4.6, lz: -9}
+export const TITLE_SIGN = {x: 2.2, y: 11, s: 1.4}
 
 function unit(t) {
     return Math.max(0, Math.min(1, t))
 }
 
-function ease(t) {
+export function ease(t) {
     t = unit(t)
     return t * t * (3 - 2 * t)
 }
+
+/** From one pose to another with a soft start and a soft stop, every number together, so nothing arrives on its own. */
+export function blend(out, a, b, f) {
+    const k = ease(f)
+    for (const key in b) out[key] = a[key] + (b[key] - a[key]) * k
+    return out
+}
+
+/** The player runs from where the last match ended. Too near to run is simply a step. */
+const trip = {x: 0, z: 0, dx: 0, dz: 0, moving: false, sliding: false}
+export function jog(from, to, f) {
+    const k = ease(f)
+    trip.dx = to.x - from.x
+    trip.dz = to.z - from.z
+    trip.x = from.x + trip.dx * k
+    trip.z = from.z + trip.dz * k
+    trip.moving = f < .9 && Math.hypot(trip.dx, trip.dz) > .6
+    return trip
+}
+
+/** Robots of the old match fly off, one knocked over the edge keeps falling. */
+export const LEAVE = .45
+export const leave = (age, falling) => (falling ? -9 : 13) * unit(age / LEAVE) ** 2
 
 // Each sampler owns its scratch pose. Consume it before sampling again.
 const shot = {k: 0, x: 0, y: 7.4, z: 15.1, lx: 0, ly: 2.7, lz: -1.7}
@@ -18,18 +47,7 @@ export function camera(kind, age, name) {
     shot.z = 15.1
     shot.ly = 2.7
     shot.lz = -1.7
-    if (kind === 'first') {
-        // Pull back over the centre lane as we descend. The aim leaves
-        // the sign early enough to frame the first landing.
-        const t = unit(age / LENGTH.first)
-        const high = (1 - t) ** 2
-        const aim = 1 - ease(t * 1.65)
-        shot.k = 1 - ease((t - .6) / .4)
-        shot.y += 21 * high
-        shot.z -= 10 * high * (1 - t)
-        shot.ly += 6.35 * aim
-        shot.lz -= 15.5 * aim
-    } else if (kind === 'level') {
+    if (kind === 'level') {
         const push = ease(age / .93) * (1 - ease((age - 1.55) / (LENGTH.level - 1.55)))
         // Keep the same push timing, but leave room for the return to pad 1.
         shot.k = name === 'route' ? .45 * push : push
@@ -50,21 +68,24 @@ export function heroDrop(kind, age) {
     return hero
 }
 
+// When the first robot of a scene touches the roof. The others follow a quarter of a second apart.
+const LAND = {first: 1, demo: 1, again: .85}
 const robot = {y: 0, squash: 1, show: false}
 
 export function robotDrop(kind, i, age, stays) {
     robot.y = 0
     robot.squash = 1
     robot.show = stays
-    if (kind !== 'first' || age >= LENGTH.first) return robot
+    if (!LAND[kind] || age >= LENGTH[kind]) return robot
 
-    const t = age - (1 + .25 * i)
-    robot.show = t >= -.7 && (stays || age < 2.22)
+    const t = age - (LAND[kind] + .25 * i)
+    // Only a first visitor meets the whole team before the match.
+    robot.show = t >= -.7 && (stays || kind === 'first' && age < 2.22)
     const bounce = unit((t - .07) / .26)
     robot.y = 12 * (1 - unit(1 + t / .7) ** 2) + 4 * .38 * bounce * (1 - bounce)
     robot.squash -= .19 * ease(t / .07) * (1 - ease((t - .07) / .14))
     // Return the hidden mesh to its anchor before handing back to play.
-    if (!stays) robot.y -= 5 * ease((age - 1.84) / .38) * (1 - ease((age - 2.22) / .37))
+    if (!stays && kind === 'first') robot.y -= 5 * ease((age - 1.84) / .38) * (1 - ease((age - 2.22) / .37))
     return robot
 }
 

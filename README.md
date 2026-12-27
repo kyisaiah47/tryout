@@ -6,7 +6,7 @@
 
 With Node installed, run `npm ci` and `npm run build` once before the event. Copy the resulting dist folder onto the booth computer. Inside that folder run `python3 -m http.server 8768 --bind 127.0.0.1` and open http://127.0.0.1:8768/ in a WebGL2 browser. Both screens can now run without Wi-Fi. Click Scoreboard and move that window to the second monitor. Keep both windows visible and on the same origin. Sound starts off. The large tag under Play turns it on. [What a booth needs](BOOTH.md) has the timings.
 
-The game stores today's top ten scores with preset call signs in this browser. Replay frames live only in memory. Again starts a fresh match. New player returns to the automatic demonstration. The result stays for 12 seconds. Tapping the name tag turns to the next call sign and gives you 12 more. Role labels are for fun. Reaction time measures the median delay between an opponent appearing and releasing a successful throw.
+The game stores today's top ten scores with preset call signs in this browser. Replay frames live only in memory. Again starts a fresh match. New player returns to the title. After 30 quiet seconds a demo match plays there, marked DEMO. The result stays for 12 seconds. Tapping the name tag turns to the next call sign and gives you 12 more. Role labels are for fun. Reaction time measures the median delay between an opponent appearing and releasing a successful throw.
 
 ## Match
 Click robots to throw. Aim ahead of a fast target. Click a circle on the floor to sprint and slide into cover. Hold down on yourself to stand up, drag onto a robot to take a steady shot, then release to duck. Red on the floor means a tag is coming. Move.
