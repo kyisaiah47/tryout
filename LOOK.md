@@ -51,5 +51,10 @@ Reviewers were fresh AI agents who saw stills only and knew nothing about the ga
 | 2 | yes | yes | read as "watching you", 5 of 10 in the first 12 seconds | 7 |
 | 3 | yes | yes | 6 of 10 | 6 |
 | 4 | yes | yes | 7 of 10 | 6 |
+| 5 | yes | yes | 8 of 10 | 7 |
+
+Before round 5 the crouch was rebuilt (it read as a ball on the floor), a dodge lights one circle instead of four, and the TRYOUT sign stays in the closing shot. Round 5 read the crouch as "knees bent, feet apart, disc held out to the right", but also "a bit frog-like" when small.
+
+Still open after round 5: circles carry several meanings, "Ouch!" does not say what hit you, and "They knew!" can overlap with the next instruction.
 
 Still open after round 4: about seven messages in the first 11 seconds is a lot, the eye has no visible effect in the first ten seconds, the gold ring can overlap the pickups, and robots at the back can overlap each other.
