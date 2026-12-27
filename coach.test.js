@@ -183,9 +183,37 @@ test('a player leaving the red lane is never told "They knew!" or to switch agai
         hud.impact(g)
     }
     assert.equal(said.length, 1, 'someone who leaves is not')
-    g.t += .9
+    g.t += .1
     g.event = ''
+    assert.ok(!(coach(g).pad >= 0), 'the arrow goes at once')
+    g.t += .4
     assert.notEqual(coach(g).id, 'switch')
+})
+
+test('"Throw now!" is gone when the robots stop being dizzy', () => {
+    let seen = 0
+    for (let seed = 1; seed <= 30; seed++) {
+        const g = start()
+        init(g, seed)
+        g.lesson = true
+        let shot = 1.2
+        while (g.t < 16) {
+            const line = coach(g)
+            if (line.id === 'slipped') {
+                seen++
+                assert.ok(g.clumsy - g.t > 2.2, seed + ' ' + g.t)
+            }
+            if (line.pad >= 0 && !g.move) move(g, line.pad)
+            const b = g.bots.find(b => b.dead <= g.t && !guarded(g, b))
+            if (b && g.t > shot && !g.move) {
+                fire(g, b.x, b.z)
+                shot = g.t + 1.1
+            }
+            g.event = ''
+            tick(g, 1 / 60)
+        }
+    }
+    assert.ok(seen > 1000, seen + ' frames')
 })
 
 test('"They are dizzy" comes at once and is gone before a robot aims again', () => {

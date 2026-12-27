@@ -82,8 +82,8 @@ function wanted(g, m) {
             m.leftFor = g.move ? g.move.id : g.pad
         }
         if (m.eyed && !m.fled) return {id: 'eye', text: 'They expect you here. <b>Run to another lane</b>', pad: leave(g, m.eyeLane)}
-        // They did it: say what just happened, while the robots still stare at the old lane.
-        if (m.slipped && t < m.fled + 2.4) return {id: 'slipped', win: true, text: 'They hit an empty lane. <b>Throw now!</b>', bot: open?.[1]}
+    // They did it: say what just happened, for as long as the robots are dizzy.
+        if (m.slipped && t < m.fled + 1.9) return {id: 'slipped', win: true, text: 'They hit an empty lane. <b>Throw now!</b>', bot: open?.[1]}
         // Before the goal: what that eye on the floor is.
         if (m.fled && !g.claim && t < (m.watchFrom ??= t) + 4.5) return {id: 'watching', text: 'The eye learns <b>where you throw from</b>', lane: eye.lane}
         if (g.claim) {
@@ -99,7 +99,7 @@ function wanted(g, m) {
     if (g.stage === 1) {
         if (t < 43.5) return {id: 'hold', text: 'They want the core back. <b>Keep hitting them</b>', core: true}
         if (!g.gear && t < 53) return {id: 'gadget', text: '<b>Run to a gadget.</b> Each one helps you', gadget: true}
-        if (t > 79) return {id: 'habit', text: 'Make them expect one lane. <b>Then switch!</b>'}
+        if (t > 79) return {id: 'habit', text: 'Throw from one lane. <b>In round 3, switch!</b>'}
         if (m.tip && t < m.tip.until && g.bots[m.tip.bot].dead > t) m.tip.until = t
         if (m.tip && t < m.tip.until) return {id: m.tip.id, text: m.tip.text, bot: m.tip.bot}
         // The finer skill waits until they have held the core for a while.
@@ -159,7 +159,8 @@ export function coach(g) {
     const next = wanted(g, m)
     // A finished lesson moves on at once. Everything else stays up long enough to read.
     // "They are dizzy" comes at once and leaves with the daze, so it never stands over a robot that aims again.
-    const rest = next.id === 'fooled' || m.line?.id === 'fooled' ? 0 : m.line?.urgent || m.line?.id === 'switch' ? .8 : ['throw', 'dodge', 'eye', 'ouch-eye'].includes(m.line?.id) || m.line?.id === 'core' && g.claim ? 0 : 2
+    // "Throw now!" leaves with the daze too, and "Switch lanes" once they run for another lane.
+    const rest = next.id === 'fooled' || ['fooled', 'slipped'].includes(m.line?.id) ? 0 : m.line?.id === 'switch' ? .4 : m.line?.urgent ? .8 : ['throw', 'dodge', 'eye', 'ouch-eye'].includes(m.line?.id) || m.line?.id === 'core' && g.claim ? 0 : 2
     if (!m.line || m.line.id === next.id || next.urgent || g.t - m.since >= rest) {
         if (m.line?.id !== next.id) {
             m.since = g.t;
@@ -167,6 +168,8 @@ export function coach(g) {
         }
         m.line = next
     }
+    // No arrow back to a lane they have already chosen against.
+    if (m.line.id === 'switch' && next.id !== 'switch') m.line = {...m.line, pad: -1}
     return m.line
 }
 
