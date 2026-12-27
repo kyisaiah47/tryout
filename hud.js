@@ -25,7 +25,7 @@ const cheers = {
     'ON THE BEAT': ['Too predictable!', 'bad', 'land'],
     'BEAT BROKEN': ['Off beat!', 'big', 'hit'],
     'KNEW YOUR ROUTE': ['They knew!', 'bad', 'you'],
-    'NEW ROUTE': ['Wrong cover!', 'big', 'ring'],
+    'NEW ROUTE': ['Fooled them!', 'big', 'ring'],
     'AIM JUST AHEAD': ['Missed', '', 'land'],
     'CLICK THE ROBOT': ['Missed', '', 'land']
 }

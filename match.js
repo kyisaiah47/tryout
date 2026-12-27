@@ -35,7 +35,7 @@ export function init(g, seed = 1, adapt = true, {level = 1, memory} = {}) {
         history: [], opening: [], replies: [null, null, null], base: null, bluffRead: false,
         samples: 0,
         shieldUntil: 0,
-        guard: -1, lastTarget: null, pendingGuard: null,
+        guard: -1, lastTarget: null, pendingGuard: null, shown: null,
         bait: 0
     })
     wave(g)

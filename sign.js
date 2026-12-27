@@ -155,7 +155,7 @@ export function makeSign({T, group, mesh, soft}) {
             roundRect(c, x - 470, 160, 940, 110, 40);
             c.stroke()
         } else {
-            title('Open the core')
+            title(hits < 3 ? 'Open the core' : 'The core opens soon')
             for (let i = 0; i < 3; i++) dot(x + (i - 1) * 190, 216, 62, i < hits ? GOLD : '#d9cfb4')
         }
     }

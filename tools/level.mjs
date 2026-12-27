@@ -24,7 +24,7 @@ for (let i = 0; i < 1900; i++) {
     if (s.word === 'Too predictable!' && !hit++) await page.screenshot({path: `${out}/blocked.png`})
     if (s.word === 'Off beat!' && !broke++) await page.screenshot({path: `${out}/broken.png`})
     if (s.ring && rings < 4) await page.screenshot({path: `${out}/ring${rings++}.png`})
-    if (s.word === 'Wrong cover!' && !wrong++) await page.screenshot({path: `${out}/wrong.png`})
+    if (s.word === 'Fooled them!' && !wrong++) await page.screenshot({path: `${out}/wrong.png`})
     if (s.done || process.env.QUICK && got > 3) break
     await page.waitForTimeout(70)
 }

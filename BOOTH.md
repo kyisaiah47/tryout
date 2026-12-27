@@ -24,6 +24,18 @@ One staff member, who sets it up in the morning. After that the job is to hand o
 
 Event guides say why the no-Wi-Fi part matters: "[Venue WiFi fails more often than it works](https://www.guideflow.com/blog/interactive-demos-trade-shows-events)". That is a company that sells demo software, so read it as advice, not as a statistic.
 
+## One level per turn
+
+One level is one turn: under 2 minutes 15 seconds, plus a 2.6-second entrance. A winner may go on to the next level when nobody is waiting. Three levels in a row take longer than 3 minutes (about 5 to 7), so at a busy booth switch on **one level per turn**.
+
+* **What it does:** a win ends the turn. The card shows the result, and the big button says "New player".
+* **By key:** press **L** on the start screen. The sign says "One level per turn: on" for a moment. Press again for off.
+* **By link:** add `?turn=one` for on, `?turn=all` for off.
+* It is off by default. The computer remembers the choice after a reload, without a connection.
+* After a loss the player may still try the same level again. Staff can press "New player" at any time.
+
+The score list puts the **highest level first, then points**, because later levels are harder and give more points. Each visitor has one row, with their best result.
+
 ## Set up, five steps
 1. At home: `npm ci`, `npm run build`, copy the `dist` folder to the booth computer.
 2. In that folder: `python3 -m http.server 8768 --bind 127.0.0.1`

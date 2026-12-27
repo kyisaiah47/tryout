@@ -8,7 +8,7 @@ Private draft, 27 December 2026. Nothing here is live. Every source below was op
 |---|---|---|---|---|
 | **1. Your lane** | The robots learn which lane you throw from. This is today's game, unchanged | Red lane, eyes turn to it | Throw from another lane | Every new visitor starts here |
 | **2. Your beat** | The robots learn how long you wait between throws. One robot lifts gold paddles just as your next throw is due | The paddles rise for about a third of a second first, always on one robot only | Throw at another robot, or wait for the drop | [1] [4] [5] [6] |
-| **3. Your route** | The robots learn which cover you run to next and throw there | A red ring on that cover, about 1.5 seconds before | Run to a different cover | [1] [4] [5] [8] |
+| **3. Your route** | The robots learn which cover you run to next and throw there | A red ring on that cover, at least 1.5 seconds before | Run to a different cover | [1] [4] [5] [8] |
 
 Each level keeps the tricks before it. A win opens the next level, a loss repeats the same one, "New player" goes back to Level 1.
 
@@ -64,18 +64,53 @@ No, it is a simple rule: the middle value of your last 8 gaps between throws. We
 
 These players are scripts with a pace that we made up, so real people will be harder to guess. The lane model from Level 1 only tied "guess the last lane" (314 of 514).
 
-## Rough Level 2 in numbers
+## Is the route "AI"?
 
-Wins of 120 scripted matches each, with human-like aim errors (`node proof.js --levels 120`):
+No, it is also a simple rule: "last time you were here, where did you run next?" We trained a small model and tested it on visitors it had never seen. The rule for using it was set first: it must beat the best simple rule by at least 5 points.
 
-| Script | Level 1 | Level 2, ignores the paddles | Level 2, answers the paddles |
-|---|---|---|---|
-| Entry | 65 | 0 | 44 |
-| Precision | 55 | 9 | 83 |
-| Flank | 87 | 13 | 73 |
-| Answer each read | 63 | 0 | 11 |
+| Guess of the next cover | New visitors (50,400 runs) | Styles never trained on (16,800 runs) |
+|---|---|---|
+| Last cover | 30.9% | 33.8% |
+| Most used cover | 24.2% | 37.0% |
+| Nearest cover | 19.7% | 32.2% |
+| **What followed last time (used)** | 38.3% | 40.3% |
+| Small trained model | 39.6% | 42.1% |
 
-Not finished: ignoring the trick loses almost every match, which is too hard. The Precision script wins more on Level 2 than on Level 1, which is the wrong way round. A 0.2-second pause in the robots' fire after some hits is not shown to the player, so it has to become visible or go.
+The model wins by only 1.3 and 1.8 points, so the game uses the rule and calls it a rule. All visitors here are scripts, for training and for testing. No real person's runs are in it. In our balance matches the rule is right 93% of the time, because those scripts run in fixed loops. Real people will be harder to guess. `node route-check.js` prints this.
+
+## Balance in numbers
+
+Wins in scripted matches with human-like aim errors, on 480 matches per cell that no tuning run had seen (`node proof.js --levels 480 480`):
+
+| Script | Level 1 | Level 2, ignores paddles | Level 2, answers | Level 3, ignores the ring | Level 3, answers both |
+|---|---|---|---|---|---|
+| Entry | 70% | 28% | 48% | 28% | 55% |
+| Precision | 78% | 55% | 75% | 44% | 40% |
+| Flank | 73% | 40% | 65% | 18% | 42% |
+| Answer each read | 49% | 22% | 45% | 17% | 36% |
+
+"Ignores the ring" still answers the paddles. Ignoring both wins 4 to 24%. Each number can move about 4 points by luck.
+
+What we aimed for, and what we got:
+- **Ignoring the paddles, 25 to 40%:** two of four scripts. Precision wins more (55%), Answer each read a little less (22%). Every script wins clearly more when it answers.
+- **Level 1 easiest, then 2, then 3:** three of four scripts. Entry wins Level 3 more often than Level 2 (55% and 48%).
+- **Level 3 at 25 to 45%:** three of four. Entry (55%) is above it.
+- For Precision, ignoring the ring costs nothing (44% ignoring, 40% answering): it runs least, so it is caught least.
+- These goals pull against each other. A stronger paddle robot fixed Precision but pushed three other scripts under the goal. We kept the fairer version and added no hidden help.
+
+How it is fair without hidden help:
+- The 0.2-second pause in the robots' fire is gone.
+- In round one, when the robot with the paddles is hit, another one takes over, so good aim still meets the trick early. A viewer who saw only clean hits had never seen the paddles.
+- After a robot bats a disc away, all paddles rest for two throws. Players see that no paddles rise.
+- After the robots catch you at the ring, the next ring comes after 32 seconds instead of 13. One bad guess hurts but does not decide the match. Without this, scripts that ignored the ring won 0 to 3%.
+
+## One message at a time
+
+The sign shows the most important line only: danger now, then danger to come, then what just happened, then the next task. "Go!" never shares the screen with a line about paddles, and disappears when a robot aims.
+
+## Score list
+
+Highest level first, then points. Points alone would be unfair, because later levels give more of them.
 
 ## Sources
 
@@ -98,10 +133,13 @@ Not finished: ignoring the trick loses almost every match, which is too hard. Th
 |---|---|---|---|
 | Welcome: the sign lights up, the player lands on the roof | 2.0 s, Play works at once | Play | The contest asks for "a complete, coherent product experience" (a) |
 | First match: camera swoops down, robots drop in, "Level 1" | 2.6 s | any click or key | "Capture the excitement of esports" (b); players get it within seconds (c) |
-| Level-up: one disc hits, the second at the same beat is batted away | 2.4 s | any click or key | Shows the trick instead of telling it (6, c) |
+| Level 2: one disc hits, the second at the same beat is batted away | 2.5 s | any click or key | Shows the trick instead of telling it (6, c) |
+| Level 3: the player runs, a red ring waits at the next cover, the disc lands there, the player turns away | 2.5 s | any click or key | Same |
 | "Again" on the same level | none | | Keeps the queue moving (b) |
 
 The skipping click never throws. A second click within 0.25 s of Play counts as a double click and does nothing. Timer, score and learning wait until the scene ends. With reduced motion the camera stays still and the picture fades in (0.5, 1 and 1.5 s). Everything is skippable because of (d), an opinion piece. Effects stay small because of (e), of which we read only the abstract.
+
+The game draws everything once before the first scene starts, so the player's landing no longer stutters. Landing, robots, sign and level-up have their own sounds, made in code, and follow the sound button. Browsers allow sound only after a click, so the very first welcome is silent.
 
 A turn is at most 2.6 s + 2 min 15 s + 12 s for the card: about 2 min 30 s, plus the time a player waits before the first throw.
 

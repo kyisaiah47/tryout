@@ -1,5 +1,5 @@
 import {paddles, readBeat, chooseGuard, syncGuard} from './beat.js'
-import {ambush, track, targetAt, learn, hit, update, pressure, learning, EYE_LESSON} from './match.js'
+import {ambush, track, targetAt, learn, hit, update, pressure, learning, lesson, EYE_LESSON} from './match.js'
 
 export const settings = {throwSpeed: 54, sprint: 17, slide: 0.23, peek: 0.12}
 // Throws on the run need to be closer. A steady throw forgives more.
@@ -127,5 +127,6 @@ export function tick(g, dt) {
         return false
     })
     if (g.pendingGuard != null) syncGuard(g)
+    if (g.level >= 2 && g.shown === null && lesson(g) && paddles(g).block) g.shown = g.threwAt
     if (g.level >= 3 && !g.done) ambush(g)
 }

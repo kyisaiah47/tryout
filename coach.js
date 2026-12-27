@@ -112,7 +112,7 @@ function wanted(g, m) {
         if (!going && !under && p.up > 0 && !m.said.has('beat')) return {id: 'beat', text: free.length ? 'Paddles up! <b>Hit another robot</b>' : 'Paddles up! <b>Wait, then throw</b>', bot: open?.[1]}
         if (!going && m.broke && t < m.broke + 2.6) return {id: 'offbeat', win: true, text: 'You broke your beat. <b>Keep changing it!</b>'}
     }
-    if (g.stage === 0 && g.level > 1 && !going && !g.claim) return {id: 'hits', tip: true, text: '<b>Hit robots</b> to open the core', bot: open?.[1]}
+    if (g.stage === 0 && g.level > 1 && g.hits < 3 && !g.claim) return {id: 'hits', tip: true, text: '<b>Hit robots</b> to open the core', bot: open?.[1]}
     if (g.stage === 0) {
         if (!g.hits && !g.claim) return {id: 'throw', text: '<b>Click the robot</b> to throw', bot: open?.[1]}
         if (!m.moved && !(g.level > 1)) return {id: 'dodge', text: '<b>Click the circle</b> to run there', pad: 3 + (g.seed % 2 ? 2 : 0)}

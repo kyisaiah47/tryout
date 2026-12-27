@@ -61,6 +61,8 @@ function player(now) {
         if (moveTo(route[side++ % route.length])) return
     }
     // It stops to read the eye, as a person does.
+    // "Wait, then throw": it waits until the paddles drop.
+    if (/Wait, then throw/.test(s.text) && s.paddles?.up > 0 && !window.watchBlind) return
     if (t >= throwAt && !danger && s.line !== 'eye' && s.line !== 'dodge') {
         const b = s.bots.find((b, i) => b.up && !b.guarded && (window.watchBlind || !(s.paddles?.up > 0 && s.paddles.bot === i)))
         if (b) { down(b.at); up(); throwAt = t + .95 }

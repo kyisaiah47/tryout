@@ -48,12 +48,15 @@ export function syncGuard(g) {
         g.pendingGuard = null
     }
     if (g.guard < 0 || g.bots[g.guard]?.dead <= g.t) return
-    // Only the Shield can cover a fallen guard, and only before the rise.
+    // A fallen guard is covered before the rise: by anyone in round one, so good aim still meets the paddles, later only by the Shield.
     const early = !g.beat || g.threwAt == null || g.t + .4 <= g.threwAt + opens(g)
-    g.guard = early ? g.bots.findIndex(b => b.kind === 'Shield' && b.dead <= g.t) : -1
+    g.guard = early ? g.bots.findIndex(b => (g.stage === 0 || b.kind === 'Shield') && b.dead <= g.t) : -1
 }
 
 const down = Object.freeze({known: false, at: null, up: 0, block: false})
+
+// The first lift comes in the safe opening and stays up while its sign can be read.
+const SHOW = 2.2
 
 export function paddles(g, i) {
     // Timing-only callers (beat-check) have no roster.
@@ -64,7 +67,7 @@ export function paddles(g, i) {
         return {known: true, at: g.beat.at, up: 0, block: false}
     const {at} = g.beat
     if (g.threwAt == null) return {known: true, at, up: 0, block: false}
-    const start = g.threwAt + opens(g), end = g.threwAt + (at + .45)
+    const start = g.threwAt + opens(g), end = g.threwAt + at + (g.shown === g.threwAt ? SHOW : .45)
     const block = g.t >= start && g.t <= end || g.discs.some(a => a.beat && a.guard === i)
     const up = block ? 1 : g.t < start ? Math.max(0, 1 - (start - g.t) / .35)
         : Math.max(0, 1 - (g.t - end) / .15)
