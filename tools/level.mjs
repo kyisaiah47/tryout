@@ -1,4 +1,4 @@
-// node tools/level.mjs LEVEL OUTDIR: plays one level with the scripted player and saves pictures.
+// node tools/level.mjs LEVEL OUTDIR [PORT or full address]: plays one level with the scripted player and saves pictures.
 import {createRequire} from 'node:module'
 import {readFileSync, mkdirSync} from 'node:fs'
 const require = createRequire((process.env.PLAYWRIGHT || process.cwd() + '/node_modules') + '/')
@@ -10,7 +10,8 @@ const page = await browser.newPage({viewport: {width: 1600, height: 900}})
 const errors = []
 page.on('pageerror', e => errors.push(e.message))
 page.on('console', m => m.type() === 'error' && errors.push(m.text()))
-await page.goto(`http://127.0.0.1:${port}/?level=${level}`)
+const base = port.startsWith('http') ? port : `http://127.0.0.1:${port}/`
+await page.goto(level === '1' ? base : `${base}?level=${level}`)
 await page.waitForTimeout(2500)
 await page.click('#play')
 await page.waitForTimeout(900)
