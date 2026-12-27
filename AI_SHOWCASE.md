@@ -31,7 +31,7 @@ The positions were worked out in the middle of a long `update` function. WebStor
 
 My first fix looked done, but its check ignored arms and shields, and the film still showed robots touching. A new check, [tools/overlap.mjs](tools/overlap.mjs), measures the robots as drawn. By that measure they still overlapped 5.3%, 40.3% and 23.9% of the time in the three rounds. After moving the posts and the row they line up in, they touch at most 0.2% of the time in six full scripted matches.
 
-* **Test runner.** The coach tests ran in WebStorm's test window during the work: [8 of 8 passed](evidence/webstorm-tests.png). After the last change the shared *Tests* configuration ran everything inside WebStorm: [33 passed, 0 failed](evidence/webstorm-all-tests.png). The tests added since then ran in the terminal, where all 43 pass.
+* **Test runner.** The coach tests ran in WebStorm's test window during the work: [8 of 8 passed](evidence/webstorm-tests.png). After the last change the shared *Tests* configuration ran everything inside WebStorm: [33 passed, 0 failed](evidence/webstorm-all-tests.png). The tests added since then ran in the terminal, where all 110 pass.
 * **Inspection.** WebStorm's inspection listed 76 findings. It found five copies of the same lettering code in [sign.js](sign.js), which are now two small functions, plus seven unused names. After the fixes 61 remain, most of them spelling style and browser names. [Before and after](evidence/webstorm-inspection.txt).
 * **Run configurations.** Build, Tests, Rules test, Robot spacing and Balance proof are in [.idea](.idea/runConfigurations), so anyone who opens the project gets them. They were written as files, not in WebStorm's dialog.
 
@@ -98,7 +98,21 @@ A teammate then played the build for 45 seconds with scripted clicks and counted
 
 "Throw now!" had a similar fault: it was not always safe. So we changed the rule, not the words. Fooled robots really do hold their fire.
 
-It took eight more rounds. The final build got 6, 6 and 7 of 10 for clarity, and 7, 7 and 7 for wanting to play. That is about level with round 11 for clarity (6, 6 and 6.5) and better for wanting to play (6, 5 and 6.5). We kept asking about the same two scenes until the score held, so treat it as a floor check, not as proof. The start of round three is still the weakest moment.
+It took eight more rounds. Round 25, the last one before the levels, got 6, 6 and 7 of 10 for clarity, and 7, 7 and 7 for wanting to play. That is about level with round 11 for clarity (6, 6 and 6.5) and better for wanting to play (6, 5 and 6.5). We kept asking about the same two scenes until the score held, so treat it as a floor check, not as proof. The start of round three is still the weakest moment.
+
+## Three levels, and a model we did not use
+
+Every new idea for the levels had to come from something we could open and read: studies, notes by game makers, contest winners. [RESEARCH-LEVELS.md](RESEARCH-LEVELS.md) lists them, says which are weak, and marks three choices that are only ours.
+
+Level 2 learns your rhythm. Level 3 learns which cover you run to next. For Level 3 an agent trained a small model and tested it on players it had never seen. We had set the bar first: beat the best plain rule by 5 points. It won by 1.3 and 1.8. So the game uses the rule, and we call it a rule.
+
+## The match nobody could explain
+
+An outside look at a full match found the worst fault late. A scripted player hid well, fooled the robots and still lost, and nothing said why. In round two every robot throw drains the core, even one that misses. In 1,440 scripted matches the core went dark in 565 of 618 losses.
+
+The obvious advice was "Keep moving". We checked it against the scripts before writing it, and it was wrong: most hits came right after throwing, just after a Spotter's throw, or while standing up. So the game now counts how you were hit in this match and names that. A fresh AI reviewer then saw stills of a lost match and answered: the throws drained the core, hit the robots that are winding up first. It gave the explanation 7 of 10. The same reviewer said the "-5" is small beside everything else on screen. That is still true.
+
+No numbers of the game were changed for this. The win counts before and after are the same.
 
 All twenty-five rounds are in [LOOK.md](LOOK.md). The reviewers were AI agents looking at stills and clips, not visitors. No real person has tested the game yet.
 

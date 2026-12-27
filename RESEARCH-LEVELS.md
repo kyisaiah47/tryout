@@ -135,7 +135,7 @@ Highest level first, then points. Points alone would be unfair, because later le
 
 | Way in | What you see | Length | Skip |
 |---|---|---|---|
-| Page opens | Sign lights up, the player lands. Only here, once | 2.0 s, Play works at once | Play |
+| Page opens | Sign lights up, the player stands there ready. Only here, once | 1 s, Play works at once | Play |
 | Play | One move from the title to the court, robots drop in, "Level 1" | 2.6 s | any click or key |
 | Again, next level | The result is pulled up, the player runs back to the start, the camera follows | 1.25 s | any click or key |
 | Level 2 and 3 (also by link) | The same, then the new trick is shown once | + 2.4 s | any click or key |
@@ -199,22 +199,37 @@ The skipping click never throws. A second click within 0.25 s of Play counts as 
 | Any click or key skips | [F] [H] (d) | Weak |
 | Robots drop in one by one | [6] and (c): meet them before they matter | Weak |
 | Level 2 and 3 openings show the trick | [6] (c) | Weak |
-| Sounds for landing, robots, sign, level-up | [11] supports sound for success only | Weak |
+| Sounds for robots, sign, level-up | [11] supports sound for success only | Weak |
 | Demo after 30 s | [J] [K] [L] [M] [N] | Weak |
-| **Player drops from the sky when the page opens** | **None found** | **None** |
-| **Demo length, 32 s** | **None found** | **None** |
-| **Score list: highest level first** | **None found.** Reason: later levels give more points | **None** |
-| **Longer rest (32 s) after the ring catches you, paddles rest two throws** | **No outside source.** Our own scripted matches: without the longer rest, scripts that ignored the ring won 0 to 3% | **None, own numbers only** |
+| Player simply stands there when the page opens | [C] and [G]: nothing has to arrive first | Weak. The drop from the sky had no source and was cut |
+| Lines that explain a lost match | See below | Weak to strong |
+| Demo length, 32 s | None found | **Our own choice** |
+| Score list: highest level first | None found. Reason: later levels give more points | **Our own choice** |
+| Longer rest (32 s) after the ring catches you, paddles rest two throws | No outside source. Our own scripted matches: without the longer rest, scripts that ignored the ring won 0 to 3% | **Our own choice**, with own numbers |
 
-Proposals for the four "none" rows. Nothing was removed.
-1. **Landing on page open:** cut it. Let the player already stand ready while the sign lights up. That matches the title in [C] and [G], where nothing has to arrive first, and leaves one thing less to see twice.
-2. **Demo length:** keep 32 s until real visitors can be watched. [N] only says "brief".
-3. **Score list:** keep. Later levels give more points, so points alone would favour them too, only without saying so.
-4. **Longer rest:** keep. It is balance, tested with scripts, and Isaiah asked for no balance change.
+Three rows have no outside source. They are our own choices, and stay because they are easy to change once real visitors can be watched.
+
+## Why a lost match explains itself
+
+In round 2 every robot throw takes 5 power from the core, also when it misses. A player could hide well, fool the robots and still lose without knowing why. In 1,440 scripted matches the core went dark in 565 of 618 losses.
+
+| Moment | What we show | Source |
+|---|---|---|
+| Taking the core | "The core is yours! Keep its light on" | "Hold" also means the mouse action here. Our own reason |
+| Start of round 2 | "Every robot throw drains the core. Hit them first!" | [O] [P] |
+| First drain, one time | "-5" at the core, the bar blinks | [R] near the source |
+| Core under half, once | "Core low! Hit robots before they throw" | [O]. The "under half" moment is our own choice |
+| Losing card | The biggest cause in this match and one thing to try | [O] [P] [Q] [R] |
+
+[O] is 13 interviews with game makers, [P] a survey of 244 mostly experienced players, [Q] one maker's opinion, [R] advice for apps. None tested these words or a booth game.
+
+**The advice after many hits follows this match.** "Keep moving" would have been wrong: in our scripted losses most hits came right after a Spotter's throw (381 matches), just after throwing (151) or while standing up (137), and 21 while running. So the game counts how you were hit and names the most frequent one.
+
+**Danger comes first.** A core line leaves the sign as soon as a robot aims at you. Nothing here changes the balance: 480 matches in every cell gave the same wins before and after.
 
 ## Notes on these scenes
 
-The game draws everything once before the first picture is shown, so the landing does not stutter. Browsers allow sound only after a click, so the first welcome is silent.
+The game draws everything once before the first picture is shown, so the opening does not stutter. Browsers allow sound only after a click, so the first welcome is silent.
 
 A turn is at most 2.6 s + 2 min 15 s + 12 s for the card: about 2 min 30 s, plus the time a player waits before the first throw.
 
@@ -234,5 +249,9 @@ K. https://gamedeveloper.com/business/how-to-show-your-game-at-a-conference-trad
 L. https://www.gamedeveloper.com/programming/handsome-meat-creating-an-attract-mode-for-nes-games
 M. https://support.kioskgroup.com/article/991-idle-time-limit
 N. https://dls.tepapa.govt.nz/_pages/principles/screensaver/
+O. https://eprints.whiterose.ac.uk/192938/
+P. https://eprints.whiterose.ac.uk/176162/1/Player_experiences_of_failure_AUTHOR_VERSION.docx
+Q. https://www.gamedeveloper.com/design/figuring-out-failure-in-game-design
+R. https://www.nngroup.com/articles/error-message-guidelines/
 
 From the first version: a. https://cloud9.devpost.com/rules , b. https://cloud9.devpost.com/details/submission-specifics , c. https://www.gamedeveloper.com/business/how-to-make-people-play-your-game-during-a-convention , d. https://www.gamedeveloper.com/design/splash-screens-are-wrong (opinion). The former (e) is the same paper as [11].

@@ -106,7 +106,7 @@ export function makeSign({T, group, mesh, soft}) {
     }
 
     /** The aim of the round as a picture: hits on the core, its power, or the robots still standing. */
-    function goal({open, hits, power, hp, kinds, red, run}, x, ink) {
+    function goal({open, hits, power, blink, hp, kinds, red, run}, x, ink) {
         c.lineWidth = 12
         c.strokeStyle = NAVY
         const title = (text, color = ink) => {
@@ -143,13 +143,13 @@ export function makeSign({T, group, mesh, soft}) {
                 c.globalAlpha = 1
             })
         } else if (power !== undefined) {
-            title('Core power')
+            title('Core power', blink ? RED : ink)
             roundRect(c, x - 470, 160, 940, 110, 40);
             c.fillStyle = '#12274122';
             c.fill()
             if (power) {
                 roundRect(c, x - 470, 160, Math.max(90, 9.4 * power), 110, 40);
-                c.fillStyle = power < 30 ? RED : GOLD;
+                c.fillStyle = blink || power < 30 ? RED : GOLD;
                 c.fill()
             }
             roundRect(c, x - 470, 160, 940, 110, 40);
@@ -280,7 +280,7 @@ export function makeSign({T, group, mesh, soft}) {
 
 /** Short painted words that pop where something happened and drift away. */
 export function makeWords({T, s}) {
-    const colors = {good: MINT, big: GOLD, bad: '#ff5a3c', '': CREAM}
+    const colors = {good: MINT, big: GOLD, bad: '#ff5a3c', drain: '#ff5a3c', '': CREAM}
     // One result at a time, so nothing piles up around the action. A gadget's note has its own place
     // at the player's feet, so the next hit does not wipe it before it is read.
     const make = () => {
@@ -297,11 +297,11 @@ export function makeWords({T, s}) {
         s.add(m)
         return {m, c, map, born: -9, life: 1, size: 1, y: 0, loud: false, text: ''}
     }
-    const word = make(), note = make(), both = [word, note]
+    const word = make(), note = make(), core = make(), both = [word, note, core]
 
     function say(text, points, tone, x, y, z, t) {
         // A big moment gets the court to itself.
-        const w = tone === 'note' ? note : word, age = t - w.born
+        const w = tone === 'note' ? note : tone === 'drain' ? core : word, age = t - w.born
         if (w.loud && age >= 0 && age < (tone === 'big' ? 0 : tone === 'bad' ? .5 : 1)) return
         const c = w.c, change = points ? (points > 0 ? '+' : '−') + Math.abs(points) : ''
         c.clearRect(0, 0, 768, 300);
@@ -329,7 +329,7 @@ export function makeWords({T, s}) {
         w.born = t;
         w.text = text;
         w.loud = tone === 'big' || tone === 'bad';
-        w.life = tone === 'note' ? 1.9 : w.loud ? 1.35 : .95;
+        w.life = tone === 'note' ? 1.9 : tone === 'drain' || w.loud ? 1.35 : .95;
         w.size = tone === 'big' ? 1.25 : 1
     }
 
@@ -418,7 +418,7 @@ export function makePennant({T, group, mesh}) {
         mesh(root, new T.CylinderGeometry(.03, .03, 9, 6), 0xfff5db, j * (w / 2 - .5), 4.5, 0)
     }
 
-    function paint({role, lead, why, score, stats, note}) {
+    function paint({role, lead, why, next, score, stats, note}) {
         const text = write(c)
         c.clearRect(0, 0, W, H)
         c.beginPath();
@@ -460,9 +460,11 @@ export function makePennant({T, group, mesh}) {
         c.strokeStyle = c.fillStyle = NAVY;
         icons[role]?.(c);
         c.restore()
-        text(lead, 70, 80, 130, '#ffe08a', 'left', 1060)
-        text(role, 230, 74, 350, CREAM, 'left', 1060)
-        text(why, 62, 80, 435, CREAM, 'left', 1330)
+        text(lead, 70, 80, next ? 108 : 130, '#ffe08a', 'left', 1060)
+        // After a loss the reason and the next try get the room.
+        text(role, next ? 160 : 230, 74, next ? 248 : 350, CREAM, 'left', 1060)
+        text(why, next ? 66 : 62, 80, next ? 342 : 435, CREAM, 'left', 1330)
+        if (next) text(next, 84, 80, 436, '#ffe08a', 'left', 1330)
         text(String(score), 220, 80, 710, NAVY, 'left', 640);
         text('points', 72, 84, 790, DEEP)
         stats.forEach(([value, label], i) => {

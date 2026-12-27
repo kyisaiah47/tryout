@@ -20,6 +20,36 @@ export function result(g) {
     }
 }
 
+// Hiding is right against most throws, but not against all of them. So the advice follows what hit this player most.
+const tries = {
+    run: 'run after they throw.',
+    throw: 'wait for their shot, then throw.',
+    up: 'let go to hide.',
+    seen: 'hit the orange Spotter first.',
+    close: 'hit the red robot early.',
+    still: 'change cover sooner.',
+    route: 'run to a different cover.'
+}
+const words = ['No', 'One', 'Two', 'Three', 'Four']
+
+/** Why a match was lost: the biggest cause and one thing to try. Counted in this match, never guessed. */
+export function loss(g) {
+    if (g.won) return null
+    if (g.core > 0) {
+        const up = g.bots.filter(b => b.hp > 0).length
+        return {cause: 'time', why: `${words[up]} robot${up === 1 ? ' was' : 's were'} still up.`, next: 'Next time, throw faster in round 3.'}
+    }
+    const {throws, hits, late, times, why} = g.drained
+    if (late && late >= Math.max(throws, hits)) return {cause: 'late', why: 'Your core started at 40%.', next: 'Next time, take it in round 1.'}
+    if (throws >= hits) return {cause: 'throws', why: 'Their throws drained your core.', next: 'Next time, hit them before they throw.'}
+    const most = Object.keys(why).sort((a, b) => why[b] - why[a])[0], all = g.downs
+    return {
+        cause: 'hits',
+        why: all === times ? `You were hit ${times} times, and each hit drained the core.` : `You were hit ${all} times, and ${times} hits drained the core.`,
+        next: 'Next time, ' + tries[most]
+    }
+}
+
 /** How the list is sorted, in the words that stand on it. */
 export const ORDER = 'Highest level first, then points'
 const higher = (a, b) => (b.level || 1) - (a.level || 1) || b.score - a.score

@@ -1,4 +1,4 @@
-import {coreOpen} from './coach.js'
+import {coreOpen, BLINK} from './coach.js'
 import {bonus, learning} from './match.js'
 import {pads} from './rules.js'
 import {plain} from './sign.js'
@@ -34,12 +34,13 @@ const cheers = {
 const gadgets = {Shield: 'Shield: stops one hit', Decoy: 'Decoy: a cardboard you', Bounce: 'Spring: beats shields'}
 
 export function makeHud({sign, words, core, say}) {
-    let last = 0, spoken = '', word = '', gear
+    let last = 0, spoken = '', word = '', gear, drained = 0, blinking = 0
 
     function clear() {
         last = 0;
         word = '';
         gear = undefined;
+        drained = blinking = 0;
         words.clear()
     }
 
@@ -80,13 +81,20 @@ export function makeHud({sign, words, core, say}) {
 
     function board(g, line) {
         const end = [40, 90, 135][g.stage || 0]
+        // The first throw that costs power says how much, at the core, once. The bar blinks with it,
+        // or as soon as a danger line leaves the sign.
+        const {at = 0, first} = g.drained || {}
+        if (at && at !== drained) words.say('−' + first, 0, 'drain', core.x, 5.2, core.z + 1, g.t)
+        drained = at
+        if (at && !line.text && g.stage < 2) blinking ||= g.t
+        const since = g.t - blinking
         sign.paint({
             score: g.score || 0, clock: Math.max(0, Math.ceil(end - g.t)), stage: g.stage || 0,
             streak: g.streak > 0 ? bonus(g) : 1,
             text: line.text || '',
             // With nothing new to say, the middle of the sign shows how far the player is.
             goal: line.text || !g.bots?.[0]?.kind ? null : g.stage === 2 ? {hp: g.bots.map(b => Math.max(0, b.hp)), kinds: g.bots.map(b => b.kind), red: !g.move && pads[g.pad].lane === g.watch, run: line.id === 'near' || line.id === 'move'}
-                : g.claim ? {power: Math.round(g.core / 5) * 5} : {hits: Math.min(3, g.hits || 0), open: coreOpen(g)}, mood: line.urgent ? 'urgent' : line.win ? 'win' : ''
+                : g.claim ? {power: Math.round(g.core / 5) * 5, blink: blinking > 0 && since < BLINK && Math.floor(since / .2) % 2 === 0} : {hits: Math.min(3, g.hits || 0), open: coreOpen(g)}, mood: line.urgent ? 'urgent' : line.win ? 'win' : ''
         })
         const text = plain(line.text || '')
         // The painted line is also there for screen readers.

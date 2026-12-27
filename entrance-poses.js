@@ -1,4 +1,4 @@
-export const LENGTH = {welcome: 2, home: 1.6, demo: 2.4, first: 2.6, again: 1.25, level: 2.4}
+export const LENGTH = {welcome: 1, home: 1.6, demo: 2.4, first: 2.6, again: 1.25, level: 2.4}
 /** How long the camera travels in each of them. After a skip it still travels, only faster. */
 export const GLIDE = {home: 1.6, demo: 2.2, first: 2.2, again: 1, skip: .3}
 /** The camera: where it stands and the point it looks at. */
@@ -57,15 +57,6 @@ export function camera(kind, age, name) {
         shot.lz -= 7 * push
     }
     return shot
-}
-
-const hero = {y: 0, squash: 1}
-
-export function heroDrop(kind, age) {
-    const t = kind === 'welcome' ? age : LENGTH.welcome
-    hero.y = 10 * (1 - unit(t / .9) ** 2)
-    hero.squash = 1 - .28 * ease((t - .9) / .1) * (1 - ease((t - 1) / .32))
-    return hero
 }
 
 // When the first robot of a scene touches the roof. The others follow a quarter of a second apart.

@@ -2,10 +2,12 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {start, move, fire, tick, pads} from './rules.js'
 import {init, guarded, lesson} from './match.js'
-import {attacking, coach, escape, feint, safe, READ, TRICKS} from './coach.js'
+import {attacking, coach, danger, escape, feint, safe, READ, TRICKS} from './coach.js'
 import {paddles} from './beat.js'
 import {makeHud} from './hud.js'
 
+// A danger takes the sign from these at once. Cut before it could be read, a line may come back once.
+const cut = new Set(['mine', 'hold', 'low'])
 const plain = s => s.replace(/<[^>]+>/g, '')
 
 function match(seed, throws = true) {
@@ -43,16 +45,16 @@ test('lessons arrive in order: throw, dodge, core, peek', () => {
 test('every instruction is short and stays long enough to read', () => {
     for (let seed = 1; seed <= 30; seed++) for (const l of match(seed).lines) {
         assert.ok(l.text.split(' ').length <= 9, l.text)
-        assert.ok(l.text.length <= 48, l.text)
-        // An order that has been followed may go early.
-        if (!/^(Move!|Run to a gadget)/.test(l.text)) assert.ok((l.shown ?? READ) >= READ - .001, l.text + ' ' + l.shown)
+        assert.ok(l.text.length <= 50, l.text)
+        // An order that has been followed may go early, and a danger may cut what the core needs.
+        if (!/^(Move!|Run to a gadget|Click the robot|The core is yours|Every robot throw|Core low)/.test(l.text)) assert.ok((l.shown ?? READ) >= READ - .001, l.text + ' ' + l.shown)
     }
 })
 test('the sign speaks rarely: nothing twice in a match, and no line starts before the last could be read', () => {
     for (let seed = 1; seed <= 30; seed++) {
-        const {lines} = match(seed), said = lines.filter(l => l.id !== 'throw').map(l => l.text)
+        const {lines} = match(seed), said = lines.filter(l => l.id !== 'throw' && !(cut.has(l.id) && l.shown < READ)).map(l => l.text)
         assert.equal(new Set(said).size, said.length, seed + ' ' + said.join(' | '))
-        for (let i = 1; i < lines.length; i++) assert.ok(lines[i].at - lines[i - 1].at >= READ - .001, seed + ' ' + lines[i].text)
+        for (let i = 1; i < lines.length; i++) if (!/^(throw|mine|hold|low)$/.test(lines[i - 1].id)) assert.ok(lines[i].at - lines[i - 1].at >= READ - .001, seed + ' ' + lines[i].text)
         assert.ok(lines.length <= 16, seed + ' ' + lines.length)
         assert.ok(lines.filter(l => l.at < 45).length <= 10, seed + ' ' + lines.filter(l => l.at < 45).length)
     }
@@ -349,11 +351,11 @@ test('later levels keep the sign short and rare, and name their own trick', () =
     for (const level of [2, 3]) for (let seed = 1; seed <= 20; seed++) {
         const {lines} = later(seed, level)
         assert.equal(lines[0].html, TRICKS[level])
-        assert.ok(lines.length <= 16, level + ' ' + seed + ' ' + lines.length + lines.map(l => '\n' + l.at.toFixed(1) + ' ' + l.text).join(''))
+        assert.ok(lines.length <= 17, level + ' ' + seed + ' ' + lines.length + lines.map(l => '\n' + l.at.toFixed(1) + ' ' + l.text).join(''))
         for (const l of lines) {
-            assert.ok(l.text.split(' ').length <= 9 && l.text.length <= 48, l.text)
+            assert.ok(l.text.split(' ').length <= 9 && l.text.length <= 50, l.text)
             // Only danger or an open core may cut a line about throwing short.
-            if (!['beat', 'onbeat', 'offbeat', 'newroute'].includes(l.id) && !/^(Move!|Run to a gadget)/.test(l.text)) assert.ok((l.shown ?? READ) >= READ - .001, l.text + ' ' + l.shown)
+            if (!['beat', 'onbeat', 'offbeat', 'newroute', 'mine', 'hold', 'low'].includes(l.id) && !/^(Move!|Run to a gadget)/.test(l.text)) assert.ok((l.shown ?? READ) >= READ - .001, l.text + ' ' + l.shown)
         }
     }
 })
@@ -392,4 +394,73 @@ test('an order leaves the sign once it is followed, and the picture agrees with 
         }
     }
     assert.ok(moves > 50 && waits > 5, moves + ' ' + waits)
+})
+
+/** Plays a whole match and calls look(g, line, before) on every frame. Lazy players throw rarely, so their core goes dark. */
+function watch(seed, level, pace, look) {
+    const g = start()
+    init(g, seed, true, {level, memory: {gaps: Array(8).fill(1.1), runs: [3, 9, 3, 9, 3, 9, 3, 9]}})
+    let shot = .5, run = 3
+    while (!g.done) {
+        const before = g.coach && {...g.coach.words, said: new Set(g.coach.said)}
+        look(g, coach(g), before)
+        g.event = ''
+        if (g.t > run && !g.move) { move(g, !g.claim && g.hits > 2 ? 10 : escape(g)); run = g.t + 3 }
+        const b = g.bots.find(b => b.dead <= g.t && !guarded(g, b))
+        if (b && g.t > shot && !g.move) { fire(g, b.x, b.z); shot = g.t + pace }
+        tick(g, 1 / 60)
+    }
+    return g
+}
+
+test('the core lines never hide a danger line', () => {
+    let cuts = 0, shown = 0
+    for (const level of [1, 2, 3]) for (const pace of [1.1, 2.4]) for (let seed = 1; seed <= 12; seed++) watch(seed, level, pace, (g, line, before) => {
+        const w = g.coach.words
+        shown += cut.has(w.id)
+        // This frame wants a danger line that has not been said and still helps, so no core line may stand in its way.
+        if (danger(line) && line.id !== w.id && !g.coach.said.has(line.topic || line.id) && !(line.left < 1.2)) assert.ok(!cut.has(w.id) || w.text === '', `${level} ${seed} ${g.t} ${line.id} behind ${w.id}`)
+        cuts += cut.has(before?.id) && danger(w)
+    })
+    assert.ok(shown > 1000 && cuts > 5, shown + ' ' + cuts)
+})
+
+test('round two says that throws drain the core, and a low core is called out once and never under fire', () => {
+    let told = 0, low = 0, all = 0, need = 0
+    for (const level of [1, 2, 3]) for (let seed = 1; seed <= 12; seed++) {
+        let hold = false, lows = 0, free = 0, dead = 0
+        const g = watch(seed, level, 2.4, (g, line, before) => {
+            const w = g.coach.words
+            if (w.at === g.t && w.id === 'hold') hold = true
+            free += g.stage > 0 && g.core > 0 && g.core < 50
+            if (g.stage && !(g.core > 0)) dead ||= g.t
+            if (w.at === g.t && w.id === 'low') { lows++; assert.ok(g.core < 50 && g.core > 0 && !g.bots.some(b => attacking(g, b))) }
+        })
+        // A core that was never lit has nothing left to drain, so the line stays away.
+        const lit = !dead || dead > 41
+        if (!lit) assert.ok(!hold)
+        all += lit
+        told += lit && hold
+        low += !!lows
+        need += free > 300
+        assert.ok(lows <= 2)
+        assert.ok(g.drained.first === 5 || g.drained.first === 2 || !g.drained.at)
+    }
+    assert.ok(told >= all - 3, told + ' of ' + all)
+    assert.ok(low >= need / 2 && low > 8, low + ' of ' + need + ' of ' + all)
+})
+
+test('the sign goes on as soon as the robot is hit, together with the arrow', () => {
+    for (let seed = 1; seed <= 12; seed++) watch(seed, 1, 1.1, (g, line) => {
+        if (g.hits && line.id === 'dodge') assert.notEqual(g.coach.words.id, 'throw')
+    })
+})
+
+test('the first drain floats its real cost at the core once, and only then the bar blinks', () => {
+    const said = [], blinks = []
+    const hud = makeHud({sign: {paint: s => blinks.push(!!s.goal?.blink)}, core: {x: 0, z: -5}, say: {}, words: {clear() {}, say: (...a) => said.push(a)}})
+    const g = watch(2, 1, 2.4, (g, line) => hud.board(g, line))
+    assert.equal(said.length, 1)
+    assert.deepEqual(said[0].slice(0, 3), ['−' + g.drained.first, 0, 'drain'])
+    assert.ok(blinks.filter(Boolean).length > 20 && blinks.filter(Boolean).length < 90)
 })

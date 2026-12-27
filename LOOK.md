@@ -149,3 +149,13 @@ Looks got 9, 9 and 8 in round 25.
 * **Words that say what to do.** "Too close! Run to the circle" and "Leave the red lane!" show only while they are true. The decoy is plain cardboard with DECOY printed on it.
 
 Still open after round 25: the late scene, where round three starts, is the weak one, and one reviewer in round 23 gave it 4 of 10. "Too close" does not say to what. Nothing explains the decoys or what the core gives. The line about the ring shows about a second before "Go!". "The red lane" sits next to an orange lane.
+
+## The three-level build: one lost match (Dec 27)
+
+One new AI reviewer, stills only, no sound, nothing explained. The question was: why was this match lost, and what would you do next time?
+
+* **Answer:** "Robot throws drained the core. Next time I'd hit the robots winding up (red glow) first and get hit less." That is the real cause. It gave the explanation 7 of 10 and suspected the core about 40 seconds before the end.
+* **Opening move:** Play reads as one continuous camera move, not a reload.
+* **Still open:** the "-5" is small beside a fast collapse. "You are the Playmaker" and a high score can read like a win on a losing card. Round three never says that a dark core matters. Robots flying across the title sign distract.
+
+The scores of rounds 18 to 25 belong to the build before the levels.

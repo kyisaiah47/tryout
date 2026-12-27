@@ -6,7 +6,7 @@ import {LENGTH} from './entrance-poses.js'
 const run = (e, seconds) => { let ends = 0; for (let t = 0; t < seconds; t += 1 / 60) ends += e.step(1 / 60); return ends }
 
 test('scenes stay short', () => {
-    assert(LENGTH.welcome <= 2.2 && LENGTH.first < 3 && LENGTH.level < 3)
+    assert(LENGTH.welcome <= 1 && LENGTH.first < 3 && LENGTH.level < 3)
 })
 test('a scene ends once, by itself', () => {
     const e = makeEntrance()

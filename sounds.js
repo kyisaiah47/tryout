@@ -4,7 +4,6 @@ export function cues(kind, name, calm) {
     const cue = (at, sound, i = 0) => list.push({at, sound, i})
     if (kind === 'level') cue(0, 'level')
     if (calm) return list
-    if (kind === 'welcome') cue(.9, 'land')
     if (kind === 'first') {
         for (let i = 0; i < 3; i++) cue(1 + i * .25, 'robot', i)
         cue(1.6, 'flip')
@@ -70,11 +69,6 @@ export function makeSounds(ctx, out = ctx.destination) {
             src.stop(end)
         }
         switch (name) {
-            case 'land':
-                voice(0, .32, .063, 139, 43)
-                voice(0, .095, .011)
-                voice(.065, .13, .029, 690, 1260, 'triangle')
-                break
             case 'robot': {
                 const pitch = 1 + i * .067
                 voice(0, .24, .045, 212 * pitch, 78 * pitch)

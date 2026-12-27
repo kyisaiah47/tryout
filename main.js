@@ -1,13 +1,13 @@
 import {makeAthlete} from './athlete.js'
 import {makeAmbush} from './ambush.js'
-import {take, rank, result, day, names, tone, oneLevel, ORDER} from './booth.js'
+import {take, rank, result, loss, day, names, tone, oneLevel, ORDER} from './booth.js'
 import {attacking, coach, watching, TRICKS} from './coach.js'
 import {makeCore} from './core3d.js'
 import {decor} from './court.js'
 import {makeHud} from './hud.js'
 import {paddles} from './beat.js'
 import {makeEntrance, sceneFor, QUIET} from './entrance.js'
-import {camera, heroDrop, robotDrop, trick, blend, jog, leave, ease, GLIDE, LEAVE, REST, TITLE, TITLE_SIGN} from './entrance-poses.js'
+import {camera, robotDrop, trick, blend, jog, leave, ease, GLIDE, LEAVE, REST, TITLE, TITLE_SIGN} from './entrance-poses.js'
 import {init, guarded, VOLLEY, habit as noticed} from './match.js'
 import {kit} from './kit.js'
 import {makeProps} from './props.js'
@@ -491,6 +491,7 @@ const reasons = {
 }
 
 function showCard() {
+    const lost = g.shots ? loss(g) : null
     $id('card').hidden = false
     const up = g.won && level < LEVELS, over = turnOver()
     $id('again').innerText = over ? 'New\nplayer' : up ? 'Level ' + (level + 1) : 'Again'
@@ -499,7 +500,8 @@ function showCard() {
     pennant.paint({
         lead: !g.shots ? 'Everyone starts with a' : g.won ? `Level ${level} won. You are the` : g.core <= 0 ? 'The core went dark. You are the' : 'Time ran out. You are the',
         role: g.shots ? current.role : 'Warm-up',
-        why: g.shots ? reasons[current.role] : 'Click a robot to throw. That is all you need to start.',
+        why: lost ? lost.why : g.shots ? reasons[current.role] : 'Click a robot to throw. That is all you need to start.',
+        next: lost?.next,
         score: g.score,
         stats: [
             [current.accuracy + '%', 'throws|that hit'],
@@ -877,9 +879,6 @@ function draw(ms) {
         throwAge: act ? act.throwAge : g.done ? 99 : t - thrownAt, hurtAge: g.hitAt && t >= g.hitAt ? t - g.hitAt : 99,
         won: !!g.done && !!g.won, lost: !!g.done && !g.won
     })
-    const fall = scene === 'welcome' && !calm ? heroDrop(scene, moment) : null, wide = fall ? 1 / Math.sqrt(fall.squash) : 1
-    hero.root.position.y = fall ? fall.y : 0
-    hero.root.scale.set(wide, fall ? fall.squash : 1, wide)
     sparks.forEach((m, i) => {
         m.visible = age < .46
         if (m.visible) {

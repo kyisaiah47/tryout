@@ -189,10 +189,18 @@ The aim errors are invented, so this does not predict how often visitors win.
 
 **Checks.** 38 automated checks pass in the terminal. The WebStorm run shown in the evidence folder had 33. A full scripted match ended at 22,495 points as a Playmaker. The 15-minute run above was made on the build before this one and was not repeated.
 
-## Fewer lines, one order at a time (Dec 27, final build)
+## Fewer lines, one order at a time (Dec 27)
 
 The game file starts `a4e097524`. Rules that changed: fooled robots hold their fire a little longer, and "Go!" at the core needs 0.7 seconds to spare.
 
 **Balance.** `node proof.js 120`, slower and less exact scripted aim: flank 87, entry 65, answer each read 63, stay left with learning off 57, precision 55, set a habit then break it by the clock 32, stay left 17, switch once 5. Only the last one moved, from 7. The aim errors are invented, so this does not predict how often visitors win.
 
 **Checks.** 43 automated checks pass in the terminal. The WebStorm run shown in the evidence folder had 33. `tools/overlap.mjs`, six scripted matches in the browser: robots touched 0.1% of the time in round one, 0.2% in round two and never in round three, with 11% of a robot covered at worst, for a moment. The same code ran for 15 minutes in one 1,600 pixel headless Chrome window: 30 half-minute samples, never below 59.8 frames per second, longest gap 117 ms, 8 matches finished, no errors. The browser was capped at 60. One computer, scripted player. The [log](evidence/browser-endurance.jsonl) replaces the older one. Windows of 1280 x 720, 1366 x 768, 1512 x 786, 1920 x 1080 and 1024 x 768 were checked by eye on stills.
+
+## Three levels, a new title and a reason for every loss (Dec 27, final build)
+
+**What is new.** Levels 2 and 3, a title that is its own view with one camera move into the match, sounds for the robots, and lines that explain a lost core. Level 1 keeps its rules. Reasons and sources are in [RESEARCH-LEVELS.md](RESEARCH-LEVELS.md).
+
+**Balance.** `node proof.js 120` on Level 1 prints the same table as before: flank 87, entry 65, answer each read 63, stay left with learning off 57, precision 55, set a habit then break it by the clock 32, stay left 17, switch once 5. `node proof.js --levels 480 480` plays 480 matches for every script and level. Its win counts are the same before and after the new lines. The aim errors are invented, so this does not predict how often visitors win.
+
+**Checks.** 110 automated checks pass in the terminal. Ninety resets in three runs of thirty all started clean, the slowest in 18.8 ms. Six scripted matches each on Levels 1 and 3: robots as drawn touched at most 0.1% of the time. A full turn with all outside requests blocked took 120 seconds with no page errors. The same build ran for 15 minutes in one 1,600 pixel headless Chrome window: 30 half-minute samples, never below 119.4 frames per second, longest gap 117 ms, 7 matches finished, no errors. One computer, scripted player, and the browser was not capped at 60 this time. The [log](evidence/browser-endurance.jsonl) replaces the older one. The WebStorm run shown in the evidence folder had 33 checks.

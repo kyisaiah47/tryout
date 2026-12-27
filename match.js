@@ -61,10 +61,26 @@ function wave(g) {
 // Every tag costs the streak and a slice of the core. Clean hits earn both back.
 export const bonus = g => 1 + .15 * Math.min(6, g.streak || 0)
 
+/** What took the core's power, so the sign and a lost match can say why. No rule reads it. */
+function drain(g, amount, by) {
+    const d = g.drained ??= {throws: 0, hits: 0, late: 0, times: 0, why: {}, at: 0, first: 0}, lost = Math.min(g.core, amount)
+    g.core -= lost
+    d[by] += lost
+    if (!lost) return
+    if (by === 'throws' && !d.at) {
+        d.at = g.t
+        d.first = lost
+    }
+    if (by === 'hits') {
+        d.times++
+        d.why[g.hitBy?.why] = (d.why[g.hitBy?.why] || 0) + 1
+    }
+}
+
 export function knock(g, points, core) {
     g.lostStreak = g.streak || 0;
     g.streak = 0;
-    if (g.claim) g.core = Math.max(0, g.core - core)
+    if (g.claim) drain(g, core, 'hits')
     const lost = Math.min(g.score || 0, points);
     g.score -= lost;
     g.hitAt = g.t;
@@ -383,7 +399,7 @@ export function update(g, dt) {
         if (g.level >= 2) syncGuard(g)
         if (phase === 2) predict(g)
         if (phase === 1 && !g.claim) {
-            g.core = 40;
+            drain(g, g.core - 40, 'late');
             g.claim = true;
             g.claimAt = g.t;
             g.event = 'LATE ENTRY'
@@ -434,7 +450,7 @@ export function update(g, dt) {
         }
         // A Spotter opens you up for its team. Its own throw is still stopped by cover.
         const revealed = b.kind !== 'Spotter' && g.expose > t
-        if (phase === 1) g.core = Math.max(0, g.core - (slow ? 2 : 5))
+        if (phase === 1) drain(g, slow ? 2 : 5, 'throws')
         let threat = b.kind === 'Rusher' && Math.abs(g.x - b.x) < REACH || g.peek > .3 || g.lock > t || revealed || g.move
         if (g.slide || !threat || g.hurt > t) {
             if (g.hurt <= t) g.clean++;

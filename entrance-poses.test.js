@@ -1,7 +1,7 @@
 import {pads, settings} from './rules.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {LENGTH, GLIDE, REST, TITLE, TITLE_SIGN, LEAVE, blend, jog, leave, camera, heroDrop, robotDrop, trick} from './entrance-poses.js'
+import {LENGTH, GLIDE, REST, TITLE, TITLE_SIGN, LEAVE, blend, jog, leave, camera, robotDrop, trick} from './entrance-poses.js'
 
 const home = {k: 0, x: 0, y: 7.4, z: 15.1, lx: 0, ly: 2.7, lz: -1.7}
 const standing = {y: 0, squash: 1}
@@ -29,7 +29,6 @@ function check(sample, end, rest, speeds) {
 for (const [kind, end] of Object.entries(LENGTH)) {
     test(kind + ' returns smoothly to play and reuses poses', () => {
         check(t => camera(kind, t), end, home, {k: 2, x: 1, y: 17, z: 12, lx: 1, ly: 7, lz: 16})
-        check(t => heroDrop(kind, t), end, standing, {y: 23, squash: 4.3})
         // A replay starts with one robot. The others only come later in the match.
         for (const i of kind === 'again' ? [0] : [0, 1, 2]) {
             for (const stays of [true, false]) {
@@ -55,10 +54,7 @@ for (const [kind, end] of Object.entries(LENGTH)) {
     })
 }
 
-test('landings compress on contact, then robots bounce once and extras sink', () => {
-    assert.ok(heroDrop('welcome', 0).y > 8)
-    assert.equal(heroDrop('welcome', .9).y, 0)
-    assert.ok(heroDrop('welcome', 1).squash < .8)
+test('robots compress on contact, then bounce once and extras sink', () => {
     for (const i of [0, 1, 2]) {
         const at = t => robotDrop('first', i, t, false)
         const land = 1 + .25 * i

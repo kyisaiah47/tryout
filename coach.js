@@ -100,6 +100,12 @@ function wanted(g, m) {
     }
     if (!going && m.blocked > t) return {id: 'blocked', text: 'It has a shield. <b>Throw from another side</b>'}
 
+    // The rule that decides round 2. It waits for a free sign, so everybody gets to read it.
+    if (g.stage === 1 && g.core > 0 && (t < 43.5 || t < 50 && !m.said.has('drain'))) return {id: 'hold', topic: 'drain', text: 'Every robot throw drains the core. <b>Hit them first!</b>', core: true}
+    // Once, when more than half of the power is gone. It asks for a throw, so it never starts under fire.
+    if (g.stage && g.core < 50 && g.core > 0 && (m.words.id === 'low' || !m.said.has('low') && !(g.hurt > t) && !near.some(([b]) => attacking(g, b))))
+        return {id: 'low', text: 'Core low! <b>Hit robots before they throw</b>', bot: open?.[1]}
+
     // Later levels have one new thing to learn, so it speaks first: the ring and where to run, then the paddles.
     // A line that sends somebody to throw waits while a robot is throwing.
     if (g.level > 1) {
@@ -139,7 +145,7 @@ function wanted(g, m) {
         // They did it: say what just happened, for as long as the robots are dizzy.
         if (m.slipped && t < m.fled + 1.9) return {id: 'slipped', win: true, text: 'They hit an empty lane. <b>Throw now!</b>', bot: open?.[1]}
         if (g.claim) {
-            if (t < m.claimed + EYE_LESSON) return {id: 'mine', topic: 'hold', win: true, text: 'The core is yours! <b>Hold it to win</b>'}
+            if (t < m.claimed + EYE_LESSON) return {id: 'mine', topic: 'hold', win: true, text: 'The core is yours! <b>Keep its light on</b>'}
             if (!g.gear && t < 37) return {id: 'gadget', tip: true, text: '<b>Run to a gadget.</b> Each one helps you', gadget: true}
             return {id: 'play', text: ''}
         }
@@ -149,7 +155,6 @@ function wanted(g, m) {
         return {id: 'hits', tip: true, text: '<b>Hit robots</b> to open the core', bot: open?.[1]}
     }
     if (g.stage === 1) {
-        if (t < 43.5) return {id: 'hold', topic: 'hold', text: 'They want the core back. <b>Keep hitting them</b>', core: true}
         if (!g.gear && t < 53) return {id: 'gadget', tip: true, text: '<b>Run to a gadget.</b> Each one helps you', gadget: true}
         // By Level 3 they have met the red lane twice.
         if (t > 79 && !(g.level > 2)) return {id: 'habit', tip: true, text: t < 84 ? 'Throw from one lane. <b>In round 3, switch!</b>' : ''}
@@ -199,6 +204,11 @@ const same = (a, b) => a === b || leaving.has(a) && leaving.has(b)
 // These lines ask for a throw or talk about one, so they leave the sign when one of those two comes.
 const yields = new Set(['beat', 'onbeat', 'offbeat', 'newroute'])
 const NONE = {id: '', text: '', at: -9}
+// What the core needs can wait. A danger takes the sign from these lines at once.
+const gives = new Set(['mine', 'hold', 'low'])
+export const danger = line => !!line.urgent || line.id === 'switch' || line.id === 'ring' || /^ouch/.test(line.id)
+/** Seconds the power bar keeps the sign when a throw drains the core for the first time. */
+export const BLINK = 1.4
 
 /** Decides when a line is said. A line that is over leaves an empty sign, never the next line too soon. */
 function speak(g, m, next) {
@@ -214,12 +224,29 @@ function speak(g, m, next) {
         m.words = {...NONE, at: next.urgent ? t - READ : m.words.at}
     }
     if (yields.has(next.id) && aimed) return
+    if (gives.has(m.words.id) && next.text && danger(next) && !(m.said.has(topic)) && !(next.left < 1.2)) {
+        // Too short to be read, so it may come back once.
+        if (age < READ && !m.again.has(m.words.id)) {
+            m.again.add(m.words.id)
+            m.said.delete({mine: 'hold', hold: 'drain'}[m.words.id] || m.words.id)
+        }
+        m.words = {...NONE, at: t - READ}
+        return speak(g, m, next)
+    }
+    // The first throw that costs power: the bar behind the words is the news now.
+    const drained = !!g.drained?.at && t < g.drained.at + BLINK
+    if (drained && m.words.text && age >= READ && !danger(m.words)) m.words = {...NONE, at: m.words.at}
+    // They clicked the robot and hit it, so the sign goes on with the arrow.
+    if (m.words.id === 'throw' && !(g.level > 1) && g.hits && next.id !== 'throw') {
+        m.words = {...NONE, at: Math.min(m.words.at, t - READ)}
+        return speak(g, m, next)
+    }
     // Done is read: the order goes as soon as the player has followed it.
     if (m.words.id === 'move' && !g.move && g.pad !== m.words.pad && !leaving.has(next.id) || m.words.id === 'gadget' && g.gear)
         m.words = {...NONE, at: m.words.at}
     if (m.words.text && (!same(next.id, m.words.id) && age >= READ || age >= KEEP && !patient.has(m.words.id)))
         m.words = {...NONE, at: m.words.at}
-    if (!next.text || m.words.text || age < (next.tip ? QUIET : READ) || next.left < 1.2) return
+    if (!next.text || m.words.text || drained && !danger(next) || age < (next.tip ? QUIET : READ) || next.left < 1.2) return
     // Said once. Only a player who has not hit anything yet hears the first line again.
     if (m.said.has(topic) && next.id !== 'throw') return
     // Nothing talks over the way to the core.

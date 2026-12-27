@@ -1,8 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {result, rank, day, take, oneLevel} from './booth.js'
-import {start} from './rules.js'
-import {init} from './match.js'
+import {result, rank, day, take, oneLevel, loss} from './booth.js'
+import {start, tick, fire, move} from './rules.js'
+import {init, guarded} from './match.js'
+import {coach, escape} from './coach.js'
 
 test('role card uses personal numbers and ignores missing reaction samples', () => {
     let g = start();
@@ -51,4 +52,52 @@ test('one level per turn is off until asked for, and is remembered without the l
     const broken = {getItem() { throw Error() }, setItem() { throw Error() }}
     assert.equal(oneLevel('?turn=one', broken), true)
     assert.equal(oneLevel('', broken), false)
+})
+
+/** A lost match with these numbers. */
+const lost = (o = {}, d = {}) => {
+    const g = start()
+    init(g)
+    return Object.assign(g, {done: true, won: false, core: 0, downs: 0}, o, {drained: {...g.drained, ...d}})
+}
+test('the losing card names the biggest cause of this match and one next try', () => {
+    assert.equal(loss({won: true}), null)
+    assert.deepEqual(loss(lost({}, {throws: 60, hits: 40, times: 5, why: {run: 5}})), {cause: 'throws', why: 'Their throws drained your core.', next: 'Next time, hit them before they throw.'})
+    assert.equal(loss(lost({}, {late: 60, throws: 30, hits: 10})).why, 'Your core started at 40%.')
+    const g = lost({core: 20})
+    g.bots.forEach((b, i) => b.hp = i ? 0 : 50)
+    assert.equal(loss(g).why, 'One robot was still up.')
+    g.bots.forEach(b => b.hp = 50)
+    assert.equal(loss(g).why, 'Three robots were still up.')
+    // The advice follows what went wrong most often, and the hit count is the one the visitor saw.
+    const hit = (why, downs = 7) => loss(lost({downs}, {throws: 30, hits: 70, times: 7, why}))
+    assert.equal(hit({run: 5, up: 2}).why, 'You were hit 7 times, and each hit drained the core.')
+    assert.equal(hit({run: 5}, 9).why, 'You were hit 9 times, and 7 hits drained the core.')
+    const next = ['run', 'throw', 'up', 'seen', 'close', 'still', 'route'].map(k => hit({[k]: 5, x: 2}).next)
+    assert.equal(new Set(next).size, 7)
+    for (const n of next) assert.match(n, /^Next time, [a-z].+\.$/)
+})
+test('what drained the core adds up in real matches, and every loss gets a true card', () => {
+    const seen = {}
+    for (const level of [1, 2, 3]) for (const pace of [1.1, 2.4, 5]) for (let seed = 1; seed <= 10; seed++) {
+        const g = start()
+        init(g, seed, true, {level, memory: {gaps: Array(8).fill(1.1), runs: [3, 9, 3, 9, 3, 9, 3, 9]}})
+        let shot = .5, run = 3
+        while (!g.done) {
+            coach(g)
+            if (g.t > run && !g.move) { move(g, escape(g)); run = g.t + 3 }
+            const b = g.bots.find(b => b.dead <= g.t && !guarded(g, b))
+            if (b && g.t > shot && !g.move) { fire(g, b.x, b.z); shot = g.t + pace }
+            tick(g, 1 / 60)
+        }
+        const card = loss(g), d = g.drained
+        if (g.won) { assert.equal(card, null); continue }
+        seen[card.cause] = 1 + (seen[card.cause] || 0)
+        assert.doesNotMatch(card.why, /undefined|NaN|\b[01] times/)
+        assert.doesNotMatch(card.next, /undefined/)
+        assert.ok(d.times <= g.downs)
+        if (card.cause !== 'time') assert.ok(g.core <= 0 && Math.max(d.throws, d.hits, d.late) >= 33, JSON.stringify(d))
+        else assert.ok(g.core > 0 && g.bots.some(b => b.hp > 0))
+    }
+    assert.ok(seen.hits && seen.throws, JSON.stringify(seen))
 })

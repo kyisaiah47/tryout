@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {makeSounds, cues} from './sounds.js'
-import {LENGTH, heroDrop, robotDrop, trick} from './entrance-poses.js'
+import {LENGTH, robotDrop, trick} from './entrance-poses.js'
 import {makeEntrance} from './entrance.js'
 
 function param() {
@@ -47,7 +47,7 @@ function context() {
 }
 
 test('short, tapered sounds with a combined peak near the booth tone', () => {
-    for (const name of ['land', 'robot', 'flip', 'level', 'hit', 'bat', 'mark', 'miss']) {
+    for (const name of ['robot', 'flip', 'level', 'hit', 'bat', 'mark', 'miss']) {
         const ctx = context()
         makeSounds(ctx).play(name, .25)
         assert.equal(ctx.sources[0].begin, 7.25)
@@ -104,7 +104,7 @@ test('skip gates active and queued sounds together and leaves replay alone', () 
         assert.equal(src.end, end)
     }
     const old = ctx.sources.slice()
-    sounds.play('land')
+    sounds.play('robot')
     for (const src of old) src.onended()
     assert.equal(gate.out, null)
     assert.equal(ctx.sources.at(-1).out.out.out, out)
@@ -130,7 +130,7 @@ test('cues follow contact frames, sign change and scene lengths', () => {
         assert.deepEqual(still, kind === 'level' ? [{at: 0, sound: 'level', i: 0}] : [])
         assert.ok(still.every(c => c.at < scene.length))
     }
-    check('welcome', '', [['land', contact(t => !heroDrop('welcome', t).y, LENGTH.welcome)]])
+    check('welcome', '', [])
     check('first', '', [...[0, 1, 2].map(i => ['robot',
         contact(t => !robotDrop('first', i, t, true).y, LENGTH.first), i]), ['flip', 1.6]])
     check('again', '', [['robot', contact(t => !robotDrop('again', 0, t, true).y, LENGTH.again)]])
