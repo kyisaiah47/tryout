@@ -1,3 +1,4 @@
+import {paddles} from './beat.js'
 // Scripted strategies on fixed seeds. They see exact robot positions, so they test rules, not people.
 import {start, move, fire, tick} from './rules.js'
 import {init, guarded, REACH} from './match.js'
@@ -8,11 +9,14 @@ const pace = [2.8, 4.15, 2, 5, 5, 5, 5], rate = [.94, 1.24, 1.12, 1.56, 1.56, 1.
 const right = [11, 8]
 
 // spread: aim error in metres. dodge: ducks before an incoming throw, after a human-sized delay.
-export function play(seed, style, {adapt = true, dodge = true, spread = .24, human = false} = {}) {
+export function play(seed, style, {adapt = true, dodge = true, spread = .24, human = false, level = 1, memory, rhythm = 'same'} = {}) {
     let random = seed * 1297 + style
     const draw = () => (random = random * 16807 % 2147483647) / 2147483647
     const g = start();
-    init(g, seed, adapt)
+    init(g, seed, adapt, {level, memory})
+    let attention = seed * 7919 + style
+    const notice = () => (attention = attention * 16807 % 2147483647) / 2147483647
+    let reactAt = null, noticedShot = -1
     let next = 0, run = 0, k = 0, was = false, seen = 0, threat = null, notices = true, late = 0
     const past = []
     while (!g.done) {
@@ -43,13 +47,23 @@ export function play(seed, style, {adapt = true, dodge = true, spread = .24, hum
                 was = side
             }
         }
+        if (rhythm === 'wait') {
+            if (noticedShot !== g.shots) reactAt = null
+            noticedShot = g.shots
+            if (!paddles(g).up) reactAt = null
+            else if (reactAt === null) reactAt = notice() < 1 / 6 ? Infinity : g.t + .25 + .25 * notice()
+        }
+        const waiting = reactAt !== null && g.t >= reactAt
         g.hold = !danger && style === 1 && next - g.t < .23
         if (g.t >= next && !danger) {
-            const b = g.bots.filter(b => g.t > b.dead + (human ? .3 : 0) && !guarded(g, b)).sort((a, b) => style === 2 ? a.next - b.next : a.hp - b.hp)[0]
+            const b = g.bots.filter(b => (!waiting || b.i !== g.guard) && g.t > b.dead + (human ? .3 : 0) && !guarded(g, b)).sort((a, b) => style === 2 ? a.next - b.next : a.hp - b.hp)[0]
+            if (!b && waiting) g.hold = false
             if (b) {
                 const miss = () => spread * (draw() + draw() + draw() - 1.5) * 2
                 const old = human && past[0]?.[g.bots.indexOf(b)], [x, z] = old && old[2] === b.dead ? old : [b.x, b.z]
-                fire(g, x + miss(), z + miss());
+                // The mouse picks the robot plane. Keep both aim errors for flight.
+                const aimX = x + miss(), aimZ = z + miss()
+                fire(g, aimX, level >= 2 ? b.z : aimZ, aimZ)
                 next = g.t + rate[style] + (human ? .5 : .2) * draw()
             }
         }
@@ -70,7 +84,9 @@ export function play(seed, style, {adapt = true, dodge = true, spread = .24, hum
 // Aim error, late reactions and missed warnings. Invented numbers, not measured from people.
 export const HUMAN = {spread: .5, human: true}
 // node proof.js 120 plays more matches, for numbers that luck moves less.
-const count = process.argv[1]?.endsWith('proof.js') && +process.argv[2] || 30
+const cli = process.argv[1]?.endsWith('proof.js')
+const levels = cli && process.argv[2] === '--levels'
+const count = cli && +process.argv[levels ? 3 : 2] || 30
 export const seeds = Array.from({length: count}, (_, i) => i + 1)
 
 export function sum(style, options) {
@@ -82,7 +98,18 @@ export function sum(style, options) {
     return out
 }
 
-if (process.argv[1]?.endsWith('proof.js')) {
+if (levels) {
+    const table = {}
+    for (const i of [0, 1, 2, 5]) {
+        table[names[i]] = {
+            'Level 1': sum(i, HUMAN).wins,
+            'Level 2 same': sum(i, {...HUMAN, level: 2, rhythm: 'same'}).wins,
+            'Level 2 wait': sum(i, {...HUMAN, level: 2, rhythm: 'wait'}).wins
+        }
+    }
+    console.log(`HUMAN aim, wins out of ${count}`)
+    console.table(table)
+} else if (cli) {
     const table = {}
     const row = (label, style, options) => table[label] = sum(style, options)
     for (const [aim, spread] of [['sharp', .24], ['human', .5]]) {

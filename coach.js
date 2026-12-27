@@ -1,4 +1,5 @@
 import {pads, clamp, settings} from './rules.js'
+import {paddles} from './beat.js'
 import {guarded, habit, learning, expect, EYE_LESSON, REACH} from './match.js'
 
 // One instruction at a time. This module decides what the arrow points at and what the player should read next.
@@ -63,7 +64,9 @@ function clear(g, b) {
 function wanted(g, m) {
     const t = g.t, near = g.bots.map((b, i) => [b, i]).filter(([b]) => b.dead <= t)
     // Point at a robot that is not hidden behind the core.
-    const open = near.find(([b]) => !guarded(g, b) && Math.abs(b.x) > 1.7) || near.find(([b]) => !guarded(g, b)) || near[0]
+    // Nor at the one that is lifting its paddles.
+    const free = near.filter(([, i]) => !paddles(g, i).up)
+    const open = free.find(([b]) => !guarded(g, b) && Math.abs(b.x) > 1.7) || free.find(([b]) => !guarded(g, b)) || free[0]
     if (g.warning && !g.move) return {
         id: 'move', topic: 'stay', urgent: true, text: 'Move! <b>Click the circle</b>',
         pad: coreOpen(g) && safe(g) ? 10 : escape(g), left: g.remaining
@@ -87,13 +90,22 @@ function wanted(g, m) {
     }
     if (!going && m.blocked > t) return {id: 'blocked', text: 'It has a shield. <b>Throw from another side</b>'}
 
+    // Level 2 has one new thing to learn, so it speaks first: see the paddles, wait, throw.
+    if (g.level > 1) {
+        const p = paddles(g)
+        if (!g.shots) return {id: 'throw', text: 'New trick: <b>They learn your beat</b>', bot: open?.[1]}
+        if (!going && t < m.batted + 2.6) return {id: 'onbeat', topic: 'beat', text: 'They knew when. <b>Wait for the drop</b>'}
+        if (!going && p.up > 0 && !m.said.has('beat')) return {id: 'beat', text: free.length ? 'Paddles up! <b>Hit another robot</b>' : 'Paddles up! <b>Wait, then throw</b>', bot: open?.[1]}
+        if (!going && m.broke && t < m.broke + 2.6) return {id: 'offbeat', win: true, text: 'You broke your beat. <b>Keep changing it!</b>'}
+    }
+    if (g.stage === 0 && g.level > 1 && !going && !g.claim) return {id: 'hits', tip: true, text: '<b>Hit robots</b> to open the core', bot: open?.[1]}
     if (g.stage === 0) {
         if (!g.hits && !g.claim) return {id: 'throw', text: '<b>Click the robot</b> to throw', bot: open?.[1]}
-        if (!m.moved) return {id: 'dodge', text: '<b>Click the circle</b> to run there', pad: 3 + (g.seed % 2 ? 2 : 0)}
+        if (!m.moved && !(g.level > 1)) return {id: 'dodge', text: '<b>Click the circle</b> to run there', pad: 3 + (g.seed % 2 ? 2 : 0)}
         // The eye opens only once this player has a habit, at the moment the robots turn to that lane.
         // At least two robots must be up, so there is someone to see turning.
         const eye = habit(g), here = pads[g.pad].lane
-        if (!m.eyed && !g.claim && !m.said.has('run') && !g.move && eye.sure > .55 && eye.lane === here && g.history.length > 3 && near.length > 1
+        if (!m.eyed && !(g.level > 1) && !g.claim && !m.said.has('run') && !g.move && eye.sure > .55 && eye.lane === here && g.history.length > 3 && near.length > 1
             // The line before it has been read.
             && t - m.words.at >= READ
             // Dizzy robots do not look like they expect anything.
@@ -186,6 +198,8 @@ export function coach(g) {
     const m = g.coach ??= {said: new Set(), words: NONE, blocked: 0, moved: 0, threw: 0, shots: 0, changes: 0}
     if (g.event === 'FLANK THE SHIELD') m.blocked = g.t + 2.2
     if (g.event === 'THEY SAW IT COMING') g.hush = g.t + 1.35
+    if (g.event === 'ON THE BEAT') m.batted = g.t
+    if (g.event === 'BEAT BROKEN') m.broke = g.t
     if (g.shots !== m.shots) {
         m.shots = g.shots;
         m.threw = g.t
@@ -203,6 +217,7 @@ export function coach(g) {
 /** The same plate on the second screen, written for people who are watching. */
 export function watching(g) {
     if (g.rewardUntil > g.t) return {id: 'fooled', win: true, text: 'They fooled the robots!'}
+    if (g.level > 1 && g.stage < 2 && g.beat) return {id: 'beat', text: 'The robots know <b>when they throw</b>'}
     if (g.stage === 0) return g.claim ? {id: 'mine', text: 'They captured <b>the core</b>'} : {
         id: 'hits',
         text: 'Three hits open <b>the golden core</b>'

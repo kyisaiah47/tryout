@@ -238,12 +238,19 @@ export function makeSign({T, group, mesh, soft}) {
         k.font = font(176);
         k.letterSpacing = '14px';
         k.fillStyle = GOLD;
-        k.fillText('TRYOUT', 519, 162)
+        k.fillText(shown ? 'LEVEL ' + shown : 'TRYOUT', 519, 162)
         crownMap.needsUpdate = true
     }
 
-    let ready = 0
+    let ready = 0, shown = 0
     crownPaint()
+
+    /** The level stands where the name is while somebody plays. */
+    function level(n) {
+        if (n === shown) return
+        shown = n;
+        crownPaint()
+    }
 
     function refresh() {
         ready++;
@@ -259,7 +266,7 @@ export function makeSign({T, group, mesh, soft}) {
         bulbs.instanceColor.needsUpdate = true
     }
 
-    return {root, paint, update, refresh}
+    return {root, paint, update, refresh, level}
 }
 
 /** Short painted words that pop where something happened and drift away. */

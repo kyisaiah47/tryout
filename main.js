@@ -4,6 +4,7 @@ import {attacking, coach, watching} from './coach.js'
 import {makeCore} from './core3d.js'
 import {decor} from './court.js'
 import {makeHud} from './hud.js'
+import {paddles} from './beat.js'
 import {init, guarded, VOLLEY, habit as noticed} from './match.js'
 import {kit} from './kit.js'
 import {makeProps} from './props.js'
@@ -99,6 +100,11 @@ const bots = Array.from({length: 4}, robot), dressed = bots.map(a => gear.dress(
 const practice = location.search.includes('practice'), demoMode = location.search.includes('demo')
 if (!practice) $('details').hidden = true
 let g = start()
+// Everybody starts at Level 1. ?level=2 opens a later level at once, for testing on this computer.
+const LEVELS = 2, first = clamp(Number(new URLSearchParams(location.search).get('level')) || 1, 1, LEVELS)
+let level = first
+// What the robots noticed about this visitor. It lives on this page only and is thrown away for the next one.
+let visit = {gaps: []}
 if (!practice) init(g, Math.floor(Math.random() * 900) + 1)
 // The core stands behind the back wall, above the robots that guard it, so nothing can hide it.
 const coreAt = {x: 0, z: -15.4}, BALL = 5.35
@@ -256,8 +262,13 @@ function publish() {
 }
 
 function reset(attract) {
+    if (attract) {
+        level = first;
+        visit = {gaps: []}
+    }
     g = start();
-    init(g, 1 + Math.floor(Math.random() * 900));
+    // The start screen plays by itself. It must not leave habits behind for the visitor.
+    init(g, 1 + Math.floor(Math.random() * 900), true, attract ? {} : {level, memory: visit});
     // Put the first robot in its real place, clear of the core, before the court freezes.
     tick(g, .001);
     idle = attract;
@@ -328,7 +339,12 @@ if (live) {
         $id('who').textContent = current.name
         publish()
     }
-    $id('again').onclick = () => performance.now() > settled && reset(false)
+    $id('again').onclick = () => {
+        if (performance.now() <= settled) return
+        // A win opens the next level. After a loss the same level starts again.
+        if (g.won && level < LEVELS) level++
+        reset(false)
+    }
     $id('home').onclick = () => performance.now() > settled && reset(true)
 }
 
@@ -359,14 +375,17 @@ const reasons = {
 
 function showCard() {
     $id('card').hidden = false
+    const up = g.won && level < LEVELS
+    $id('again').textContent = up ? 'Level ' + (level + 1) : 'Again'
+    const beat = g.level > 1 && g.beat?.at
     pennant.paint({
-        lead: !g.shots ? 'Everyone starts with a' : g.won ? 'You held the core. You are the' : g.core <= 0 ? 'The core went dark. You are the' : 'Time ran out. You are the',
+        lead: !g.shots ? 'Everyone starts with a' : g.won ? `Level ${level} won. You are the` : g.core <= 0 ? 'The core went dark. You are the' : 'Time ran out. You are the',
         role: g.shots ? current.role : 'Warm-up',
         why: g.shots ? reasons[current.role] : 'Click a robot to throw. That is all you need to start.',
         score: g.score,
         stats: [
             [current.accuracy + '%', 'throws|that hit'],
-            [current.median === null ? '–' : (current.median / 1000).toFixed(1) + ' s', 'reaction|time'],
+            beat ? [beat.toFixed(1) + ' s', 'your beat,|they learned'] : [current.median === null ? '–' : (current.median / 1000).toFixed(1) + ' s', 'reaction|time'],
             [String(current.surprises), 'times you|fooled them'],
             [current.habit, 'habit they|spotted']
         ],
@@ -518,6 +537,7 @@ function guide(t, dt) {
     const line = board ? watching(g) : show ? coach(g) : {}
     for (const d of g.discs) landed = {x: d.x, z: d.z}
     if (show || board) {
+        sign.level(idle || g.preview ? 0 : g.level || 1)
         hud.board(g, line)
         // A blocked throw is only news while cover is still new.
         if (g.event && !board && (g.event !== 'BLOCKED' || g.stage === 0)) hud.impact(g, landed)
@@ -727,7 +747,7 @@ function draw(ms) {
             hp: g.stage === 2 ? b.hp : 9,
             // Their eyes sit on the lane they expect, and turn to the player only to throw.
             gaze: aiming ? 0 : attack ? Math.atan2(g.x - b.x, g.z - b.z) : Math.atan2((seen.lane - 1) * 6.6 * seen.sure + g.x * (1 - seen.sure) - b.x, 1 - b.z),
-            focus: g.done ? 0 : seen.sure, bat: hop >= 0 && hop < 1 ? 1 - hop : 0,
+            focus: g.done ? 0 : seen.sure, paddle: practice || g.done ? 0 : paddles(g, i).up, bat: hop >= 0 && hop < 1 ? 1 - hop : 0,
             // Dizzy or throwing, never both at once.
             dizzy: g.done && g.won ? 1 : attack || g.volley && !g.volley.done ? 0 : clamp(((g.clumsy || 0) - t - 2.2) / .4, 0, 1)
         })
@@ -821,6 +841,10 @@ window.readScene = () => ({
     watch: g.watch,
     done: !!g.done,
     started: !!g.started,
+    level: g.level,
+    paddles: paddles(g),
+    beats: g.beats || 0,
+    offbeat: g.offbeat || 0,
     idle,
     text: $('#line').textContent,
     word: hud.word,

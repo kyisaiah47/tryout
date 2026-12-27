@@ -22,6 +22,8 @@ const cheers = {
     'THEY SAW IT COMING': ['They knew!', 'bad', 'red'],
     'READ YOUR AIM': ['They knew!', 'bad', 'red'],
     'FLANK THE SHIELD': ['Blocked!', 'bad', 'land'],
+    'ON THE BEAT': ['Too predictable!', 'bad', 'land'],
+    'BEAT BROKEN': ['Off beat!', 'big', 'hit'],
     'AIM JUST AHEAD': ['Missed', '', 'land'],
     'CLICK THE ROBOT': ['Missed', '', 'land']
 }

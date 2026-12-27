@@ -107,9 +107,22 @@ export function kit({T, mesh, group}) {
 
         const gold = 0xffc234, alert = 0xff3315
         const mint = new T.Color(0x4df5d5), hot = new T.Color(alert)
+        // Keep the faces square to the booth, independent of the throwing arm's swing.
+        const rack = group(base)
+        const rim = new T.CylinderGeometry(.62, .62, .19, 24)
+        const face = new T.CylinderGeometry(.51, .51, .1, 24)
         const arms = [], eyes = [], lamps = [], stars = []
         for (let i = 0; i < 2; i++) {
             const j = i * 2 - 1
+            const paddle = group(rack)
+            paddle.position.x = j * .65
+            box(paddle, 0, -.62, -.06, .2, .64, .18, navy)
+            box(paddle, 0, -.79, -.07, .39, .25, .27, cream)
+            mesh(paddle, rim, navy, 0, 0, 0).rotation.x = Math.PI / 2
+            const disk = mesh(paddle, face, gold, 0, 0, .1)
+            disk.rotation.x = Math.PI / 2
+            disk.material.emissive.setHex(0x8a5a00)
+
             const arm = group(body)
             arms.push(arm)
             soft(arm, 0, -.39, 0, .36, .91, .39, navy, .17)
@@ -162,7 +175,7 @@ export function kit({T, mesh, group}) {
 
         function show(kind, {
             guarding = false, charge = 0, t = 0, hp = 4, gaze = 0,
-            dizzy = 0, bat = 0, focus = 0, volley = false, recoil = 0
+            dizzy = 0, bat = 0, focus = 0, volley = false, recoil = 0, paddle = 0
         } = {}) {
             base.visible = hp > 0
             if (!base.visible) return
@@ -195,6 +208,14 @@ export function kit({T, mesh, group}) {
             cape.rotation.x = .09 + .06 * Math.sin(4 * t)
             cape.scale.x = 1.38
 
+            rack.visible = paddle > 0
+            if (rack.visible) {
+                // Counter the shell's stretch so even the narrow scout carries round paddles.
+                const size = thin ? .95 : wide ? 1.35 : proud ? 1.1 : 1.2
+                rack.scale.set(size / base.scale.x, size / base.scale.y, 1)
+                rack.position.set(0, -.45 + 1.72 * paddle, wide || low ? 2.15 : 1.45)
+                rack.rotation.x = (1 - paddle) * 1.09
+            }
             battery.visible = hp < 9
             battery.position.set(0, low ? .69 : .68, wide && guarding ? 1.87 : low ? 1.54 : .91)
             battery.rotation.x = -.19

@@ -1,4 +1,5 @@
-import {track, learn, hit, update, pressure, learning, EYE_LESSON} from './match.js'
+import {paddles, readBeat, chooseGuard, syncGuard} from './beat.js'
+import {track, targetAt, learn, hit, update, pressure, learning, EYE_LESSON} from './match.js'
 
 export const settings = {throwSpeed: 54, sprint: 17, slide: 0.23, peek: 0.12}
 // Throws on the run need to be closer. A steady throw forgives more.
@@ -34,15 +35,20 @@ export function move(g, id) {
     g.move = {x: g.x, z: g.z, t: g.t, d: Math.hypot(p.x - g.x, p.z - g.z) / settings.sprint + settings.slide, id}
 }
 
-export function fire(g, x, z) {
+export function fire(g, x, clickZ, z = clickZ) {
     if (g.done || g.t < g.lock) return
     let d = Math.hypot(x - g.x, z - g.z) / (settings.throwSpeed * (pads[g.pad].lane === 0 ? 1.35 : 1))
     g.lock = g.t + .25;
-    if (g.bots[0].kind) learn(g, x, z)
+    const guard = g.guard
+    const target = g.level >= 2 ? targetAt(g, x, clickZ)?.i ?? -1 : -1
+    const beat = target >= 0 && guard === target && paddles(g, target).block
+    if (g.bots[0].kind) learn(g, x, clickZ, beat)
     g.shots++
     g.discs.push({
         x,
         z,
+        beat, guard,
+        switched: target >= 0 && target !== guard && paddles(g).block,
         pad: g.pad,
         read: g.reads?.length,
         from: g.x,
@@ -52,6 +58,15 @@ export function fire(g, x, z) {
         steady: g.peek > .8,
         running: !!g.move && !g.slide
     })
+    const gap = g.t - g.threwAt
+    if (g.memory && g.threwAt != null && gap >= .2 && gap <= 3) {
+        const gaps = g.memory.gaps
+        gaps.push(gap)
+        if (gaps.length > 24) gaps.splice(0, gaps.length - 24)
+        if (g.level >= 2 && (!g.beat || g.t >= g.beat.from + 10)) g.beat = readBeat(g)
+    }
+    chooseGuard(g, target)
+    g.threwAt = g.t
 }
 
 export function tick(g, dt) {
@@ -98,4 +113,5 @@ export function tick(g, dt) {
         } else g.event = g.hits < 3 ? 'CLICK THE ROBOT' : 'AIM JUST AHEAD'
         return false
     })
+    if (g.pendingGuard != null) syncGuard(g)
 }

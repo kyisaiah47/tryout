@@ -1,6 +1,13 @@
+import {readBeat, chooseGuard, syncGuard} from './beat.js'
 import {pads, clamp} from './rules.js'
 
-export function init(g, seed = 1, adapt = true) {
+export function init(g, seed = 1, adapt = true, {level = 1, memory} = {}) {
+    g.level = level
+    g.memory = memory || {gaps: []}
+    g.threwAt = null
+    g.beat = readBeat(g)
+    g.beats = g.offbeat = 0
+    g.breakPending = false
     Object.assign(g, {
         seed,
         adapt,
@@ -23,10 +30,12 @@ export function init(g, seed = 1, adapt = true) {
         started: false,
         history: [], opening: [], replies: [null, null, null], base: null, bluffRead: false,
         samples: 0,
-        guard: 0,
+        shieldUntil: 0, pauseUntil: 0,
+        guard: -1, lastTarget: null, pendingGuard: null,
         bait: 0
     })
     wave(g)
+    chooseGuard(g)
 }
 
 function wave(g) {
@@ -73,10 +82,14 @@ import {weights} from './trajectory-weights.js'
 
 const lane = g => pads[g.pad].lane
 
-export function learn(g, x, z) {
-    const b = g.bots.find(b => b.dead <= g.t && Math.abs(b.z - z) < .01 && Math.abs(b.x - x) < 2)
+export function targetAt(g, x, z) {
+    return g.bots.find(b => b.dead <= g.t && Math.abs(b.z - z) < .01 && Math.abs(b.x - x) < 2)
+}
+
+export function learn(g, x, z, beat = false) {
+    const b = targetAt(g, x, z)
     if (g.stage === 2) {
-        if (b && g.adapt && lane(g) === g.watch && Math.abs(x - b.x - g.mean) < .42 && g.t > b.evade) {
+        if (!beat && b && g.adapt && lane(g) === g.watch && Math.abs(x - b.x - g.mean) < .42 && g.t > b.evade) {
             b.jump = b.x > 0 ? 1 : -1;
             b.until = g.t + .56;
             b.evade = g.t + 2.65;
@@ -95,9 +108,9 @@ export function learn(g, x, z) {
 
 /** The first ten seconds of a real visit are a lesson: no flank, no shield and no
  * throws at them. The robots also wait a little longer for someone who has not run yet. */
-export const lesson = g => !!g.lesson && g.stage === 0 && g.t < 10
+export const lesson = g => (g.level >= 2 || !!g.lesson) && g.stage === 0 && g.t < 10
 /** The opening goes on until the robots have fired into the lane they watched. */
-export const learning = g => !!g.lesson && g.stage === 0 && (lesson(g) || !!g.volley && !g.volley.done)
+export const learning = g => lesson(g) || !!g.lesson && g.stage === 0 && !!g.volley && !g.volley.done
 const holdFire = g => learning(g) || g.volley && g.t < g.volley.doneAt + 2 || !!g.lesson && g.stage === 0 && g.t < 12 && !g.move && !g.visits.some(Boolean)
 
 // What a throw or a stay in the red lane costs. The number is painted on that lane.
@@ -116,6 +129,7 @@ export const VOLLEY = {read: 3.4, again: 2.6, fly: .5, slip: .95}
 /** Every robot aims at the lane where it expects the player, then all of them fire at once.
  * Whoever stays is hit. Whoever leaves sees the discs land in an empty lane. */
 export function expect(g, lane) {
+    if (g.level >= 2) return
     g.volley = {lane, x: g.x, z: g.z, from: g.t, land: g.t + VOLLEY.read, hits: 0, left: 0, done: ''}
 }
 
@@ -212,6 +226,14 @@ function predict(g) {
 }
 
 export function hit(g, b, a) {
+    if (a.beat && a.guard === b.i) {
+        g.streak = 0
+        g.event = 'ON THE BEAT'
+        g.beats++
+        g.breakPending = true
+        b.batted = g.t
+        return
+    }
     if (guarded(g, b)) {
         g.event = 'FLANK THE SHIELD';
         return
@@ -255,11 +277,22 @@ export function hit(g, b, a) {
     g.highlight = (fooled ? 1000 : surprise ? 500 : a.steady ? 200 : 100) + 1 / (.04 + Math.max(0, g.t - b.dead))
     g.hits++;
     g.event = fooled ? 'BAIT +150' : surprise ? 'OUTPLAY' : a.steady ? 'PRECISION' : 'DIRECT HIT';
+    if (g.level >= 2) {
+        g.offbeat++
+        // Switching targets without a steady aim buys a short pause in return fire.
+        if (a.switched && !a.steady && g.stage === 1) g.pauseUntil = g.t + .2
+        if (g.breakPending) {
+            g.score += 60
+            g.breakPending = false
+            if (g.event === 'DIRECT HIT') g.event = 'BEAT BROKEN'
+        }
+    }
     b.impact = g.t;
     g.burst = {x: b.x, z: b.z, t: g.t}
     // Peeking long enough to throw steady is a risk, so in Clutch it hits twice as hard.
     b.hp -= a.steady && g.stage === 2 ? 2 : 1;
     b.dead = g.t + (g.stage === 2 ? (b.hp <= 0 ? Infinity : 1.1) : 1.65)
+    if (g.level >= 2 && b.i === g.guard) syncGuard(g)
     b.next = b.dead + 2.7
     if (g.stage !== 2) b.hp = 1
     if (g.stage) g.core = g.core > 0 ? Math.min(100, g.core + 2) : 0
@@ -330,6 +363,7 @@ export function update(g, dt) {
         g.done = true;
         return
     }
+    if (g.level >= 2) syncGuard(g)
     let phase = g.stage
     while (phase < 2) {
         const deadline = phase === 0 ? 40 : 90
@@ -338,6 +372,7 @@ export function update(g, dt) {
         g.stage = phase
         g.volley = null;
         wave(g)
+        if (g.level >= 2) syncGuard(g)
         if (phase === 2) predict(g)
         if (phase === 1 && !g.claim) {
             g.core = 40;
@@ -359,7 +394,7 @@ export function update(g, dt) {
         }
     }
     pressure(g, dt)
-    volley(g)
+    if (!(g.level >= 2)) volley(g)
     if (!phase && t < 40 && !g.claim && g.pad >= 9 && g.hits >= 3) {
         g.claim = true;
         g.claimAt = g.t;
@@ -375,7 +410,8 @@ export function update(g, dt) {
         if (t < b.dead) continue
         if (holdFire(g)) b.next = Math.max(b.next, t + 1.2)
         // Fooled robots do not aim while the sign says they were fooled and to throw now.
-        if (g.rewardUntil > t) b.next = Math.max(b.next, g.rewardUntil + 1.2 + b.i * .2)
+        const resume = Math.max(g.rewardUntil || 0, g.pauseUntil || 0)
+        if (resume > t) b.next = Math.max(b.next, resume + 1.2 + b.i * .2)
         if (t < b.next) continue
         let slow = g.clumsy > t,
             watch = phase === 2 && g.adapt && (lane(g) === g.watch || g.pad === g.spot || g.long > 8 && g.braced > .65)
@@ -396,8 +432,8 @@ export function update(g, dt) {
             g.event = 'BLOCKED';
             continue
         }
-        if (g.gear === 'Shield' && g.guard < t) {
-            g.guard = t + 9;
+        if (g.gear === 'Shield' && g.shieldUntil < t) {
+            g.shieldUntil = t + 9;
             g.event = 'SAVED';
             continue
         }

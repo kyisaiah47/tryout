@@ -9,6 +9,7 @@ export function result(g) {
     const lane = g.reads[0]?.lane
     return {
         role,
+        level: g.level || 1,
         accuracy,
         median,
         score: g.score,
@@ -56,6 +57,9 @@ export function take(g) {
         hold
     } = g
     return {
+        level: g.level,
+        beat: g.beat && {...g.beat},
+        threwAt: g.threwAt,
         trapReady: g.trapReady,
         watch: g.watch,
         streak: g.streak,
