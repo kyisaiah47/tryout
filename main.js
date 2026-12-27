@@ -535,7 +535,7 @@ function guide(t, dt) {
         // The called circle lies over cover but under the player.
         m.material.transparent = !called
         const gold = line.id === 'core' && i === 10
-        m.material.color.setHex(here ? g.warning ? red : white : gold ? 0xffc234 : teal)
+        m.material.color.setHex(here ? g.warning ? red : white : gold ? 0xff9d00 : teal)
         // Cover hides most of a circle, so the one to click draws on top of it.
         m.material.depthTest = !called
         m.renderOrder = called ? 5 : 0
@@ -712,6 +712,8 @@ function draw(ms) {
         const low = p.z > g.z + .55 && (ended > .02 || Math.abs(p.x - g.x) < 2.3 && p.z - g.z < 5.5)
             // Cover in the way of a run ducks too, so nobody runs through a solid box.
             || crossed(p, i)
+            // The gold circle lies behind its own cover, so that cover lies down while the sign sends you there.
+            || i === 10 && shaft.visible
         ring.parent.scale.y = T.MathUtils.damp(ring.parent.scale.y, foreground ? .008 : low ? .16 : 1, calm ? 60 : 11, dt)
     })
     pennant.root.visible = ended > .02

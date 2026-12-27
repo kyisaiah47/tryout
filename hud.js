@@ -51,7 +51,7 @@ export function makeHud({sign, words, core, say}) {
         const at = place === 'hit' && g.burst ? [aside(g.burst.x), 4.9, g.burst.z + .5]
             // Over the lane they fired into, so cause and effect are in one place.
             : place === 'old' && g.volley ? [g.volley.x, 3.4, g.volley.z]
-            : place === 'core' ? [core.x - 5.6, 5.4, core.z + 1]
+            : place === 'core' ? [core.x - 5.6, 4.6, core.z + 1]
                 : place === 'land' && landed ? [aside(landed.x), 3.3, landed.z + .5] : [g.x, 3.7, g.z]
         words.say(text, change, tone, ...at, g.t)
         word = text

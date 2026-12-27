@@ -16,7 +16,7 @@ const ouch = {
     up: 'You stood up too long. <b>Let go to hide</b>',
     run: 'They hit you running. <b>Run after they throw</b>',
     seen: 'The Spotter saw you. <b>Hit it first</b>',
-    eye: 'They knew your lane. <b>Leave it!</b>',
+    eye: 'They knew your lane. <b>Run to another!</b>',
     close: 'The red robot got close. <b>Hit it early</b>',
     throw: 'Hit while throwing. <b>Wait for their shot</b>',
     still: 'You stayed too long. <b>Keep moving</b>'
