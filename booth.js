@@ -57,6 +57,12 @@ export function take(g) {
     } = g
     return {
         trapReady: g.trapReady,
+        watch: g.watch,
+        streak: g.streak,
+        hitAt: g.hitAt,
+        started: g.started,
+        done: g.done,
+        won: g.won,
         history: g.history.slice(-3),
         t,
         x,

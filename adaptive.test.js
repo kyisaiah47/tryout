@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {init, learn, hit} from './match.js'
+import {init, learn, hit, knock} from './match.js'
+import {sum} from './proof.js'
 import {tick, start, move, pads} from './rules.js'
 
 const fresh = () => {
@@ -47,6 +48,7 @@ test('Clutch relearns lane and aim and rewards a feint only once', () => {
     assert.ok(Math.abs(g.mean - .35) < .01)
     g.pad = 9;
     hit(g, g.bots[0], {});
+    assert.equal(g.bots[0].hp, 2);
     hit(g, g.bots[0], {});
     assert.equal(g.traps, 1)
 })
@@ -84,4 +86,49 @@ test('switching after release or crossing a read cannot steal a bait bonus', () 
     assert.equal(g.traps, 0)
     hit(g, g.bots[0], {pad: 11, read: 1})
     assert.equal(g.traps, 1)
+})
+
+const clutch = extra => Object.assign(fresh(), {
+    stage: 2,
+    claim: true,
+    watch: 0,
+    spot: 9,
+    gear: 'Bounce',
+    reads: [{}],
+    t: 94,
+    pad: 9
+}, extra)
+test('a tag costs the streak and core, and clean hits earn them back', () => {
+    const g = clutch({core: 60, streak: 4, score: 900})
+    assert.equal(knock(g, 150, 6), 150);
+    assert.deepEqual([g.core, g.streak, g.score], [54, 0, 750])
+    for (let i = 0; i < 3; i++) hit(g, g.bots[i], {pad: 11, read: 1})
+    assert.deepEqual([g.core, g.streak], [60, 3])
+})
+test('an expected lane is batted away once, then opens up', () => {
+    const g = clutch(), b = g.bots[0]
+    g.bots.forEach(b => b.hp = 4)
+    hit(g, b, {pad: 9, read: 1});
+    assert.deepEqual([b.hp, g.batted, g.hits], [4, 1, 0])
+    hit(g, b, {pad: 9, read: 1});
+    assert.equal(b.hp, 3)
+    hit(g, g.bots[1], {pad: 11, read: 1});
+    assert.equal(g.bots[1].hp, 3)
+})
+test('cover stops a Spotter but not the teammate it calls in', () => {
+    for (const [kind, downs] of [['Spotter', 0], ['Captain', 1]]) {
+        const g = fresh();
+        g.t = 5;
+        g.expose = 9;
+        g.bots = [{kind, i: 0, hp: 1, x: 6, z: -10, next: 5, dead: 0, evade: 0}];
+        tick(g, 1 / 60);
+        assert.equal(g.downs, downs)
+    }
+})
+test('over 30 seeds, dodging pays, predictable play is winnable and a planned bluff beats it', () => {
+    const wins = (style, options) => sum(style, options).wins
+    const left = wins(3), bluff = wins(6)
+    assert.ok(left >= 10 && left <= 24, 'stay left ' + left);
+    assert.ok(bluff >= left + 5, 'bluff ' + bluff)
+    assert.ok(wins(1) >= wins(1, {dodge: false}) + 8)
 })

@@ -19,6 +19,7 @@ export function init(g, seed = 1, adapt = true) {
         expose: 0,
         braced: 0,
         surprise: 0,
+        streak: 0, bestStreak: 0, clean: 0, batted: 0,
         started: false,
         history: [],
         samples: 0,
@@ -42,6 +43,19 @@ function wave(g) {
             hp: g.stage === 2 ? 4 : 1
         }
     })
+}
+
+// Every tag costs the streak and a slice of the core. Clean hits earn both back.
+export const bonus = g => 1 + .15 * Math.min(6, g.streak || 0)
+
+export function knock(g, points, core) {
+    g.lostStreak = g.streak || 0;
+    g.streak = 0;
+    if (g.claim) g.core = Math.max(0, g.core - core)
+    const lost = Math.min(g.score || 0, points);
+    g.score -= lost;
+    g.hitAt = g.t;
+    return lost
 }
 
 export function track(g, id) {
@@ -103,6 +117,16 @@ export function hit(g, b, a) {
         g.event = 'FLANK THE SHIELD';
         return
     }
+    // In Clutch a robot can bat away a throw from the lane it expects, then needs a moment to reset.
+    const expected = g.adapt && g.stage === 2 && pads[a.pad ?? g.pad].lane === g.watch && !(g.clumsy > g.t)
+    if (expected && g.t > (b.ward || 0) && g.t > b.evade) {
+        b.ward = g.t + WARD;
+        b.batted = g.t;
+        g.batted++;
+        g.streak = 0;
+        g.event = 'THEY SAW IT COMING';
+        return
+    }
     if (b.kind === 'Captain') g.clumsy = g.t + 4
     if (b.kind === 'Spotter') g.expose = 0
     let surprise = g.adapt && g.stage === 2 && pads[a.pad ?? g.pad].lane !== g.watch && (a.pad ?? g.pad) !== g.spot && (a.read ?? g.reads.length) === g.reads.length
@@ -113,10 +137,16 @@ export function hit(g, b, a) {
         g.rewardUntil = g.t + 1.5;
         g.trapReady = false;
         g.score += 150;
-        g.clumsy = g.t + 3
+        g.clumsy = g.t + 4;
+        b.hp--
     }
+    // Throwing from a new lane keeps them guessing.
+    const from = pads[a.pad ?? g.pad].lane, fresh = g.lastHitLane !== undefined && from !== g.lastHitLane
+    g.lastHitLane = from
     if (lane(g) === 2) g.score += 24
-    g.score += 100 + (g.t - b.dead < 1.08 ? 28 : 0) + (surprise ? 65 : 0) + (a.steady ? 46 : 0) + (g.move ? 32 : 0)
+    g.score += Math.round(bonus(g) * (100 + (g.t - b.dead < 1.08 ? 28 : 0) + (surprise ? 65 : 0) + (a.steady ? STEADY : 0) + (fresh ? FRESH : 0) + (g.move ? 32 : 0)))
+    g.streak++;
+    g.bestStreak = Math.max(g.bestStreak, g.streak)
     if (a.steady) g.steadyHits = (g.steadyHits || 0) + 1
     if (Number.isFinite(a.t) && a.t >= b.dead) (g.delays ??= []).push(a.t - b.dead)
     g.highlight = (fooled ? 1000 : surprise ? 500 : a.steady ? 200 : 100) + 1 / (.04 + Math.max(0, g.t - b.dead))
@@ -128,13 +158,16 @@ export function hit(g, b, a) {
     b.dead = g.t + (g.stage === 2 ? (b.hp <= 0 ? Infinity : 1.1) : 1.65)
     b.next = b.dead + 2.7
     if (g.stage !== 2) b.hp = 1
-    if (g.stage === 1) g.core = g.core > 0 ? Math.min(100, g.core + 2) : 0
+    if (g.stage) g.core = g.core > 0 ? Math.min(100, g.core + 2) : 0
     if (g.stage === 2 && g.bots.every(o => o.hp <= 0)) {
         g.won = g.claim && g.core > 0;
         g.done = true;
         g.event = g.won ? 'MATCH WON' : 'CORE LOST'
     }
 }
+
+// Tuned with node proof.js: seconds a robot saves in the lane it expects, core lost per tag, seconds between bats.
+const WATCH = .7, TAGC = 6, WARD = 3.2, STEADY = 66, FRESH = 34
 
 export function update(g, dt) {
     let t = g.t
@@ -183,15 +216,18 @@ export function update(g, dt) {
         if (t < b.next) continue
         let slow = g.clumsy > t,
             watch = phase === 2 && g.adapt && (lane(g) === g.watch || g.pad === g.spot || g.long > 8 && g.braced > .65)
-        b.next = t + (slow ? 5 : 3.35) + (b.i * .24) - (watch ? .7 : 0)
+        b.next = t + (slow ? 5 : 3.35) + (b.i * .24) - (watch ? WATCH : 0)
         if (b.kind === 'Spotter') {
             g.expose = t + 1.85
             const ally = g.bots.find(o => o !== b && t >= o.dead && o.next > t + 1.15)
             if (ally && !slow) ally.next = t + 1.15
         }
+        // A Spotter opens you up for its team. Its own throw is still stopped by cover.
+        const revealed = b.kind !== 'Spotter' && g.expose > t
         if (phase === 1) g.core = Math.max(0, g.core - (slow ? 2 : 5))
-        let threat = b.kind === 'Rusher' && Math.abs(g.x - b.x) < 3 || watch || g.peek > .3 || g.lock > t || g.expose > t || g.move
+        let threat = b.kind === 'Rusher' && Math.abs(g.x - b.x) < 3 || g.peek > .3 || g.lock > t || revealed || g.move
         if (g.slide || !threat || g.hurt > t) {
+            if (g.hurt <= t) g.clean++;
             g.event = 'BLOCKED';
             continue
         }
@@ -205,11 +241,10 @@ export function update(g, dt) {
             g.score += 65;
             continue
         }
-        g.hurt = t + 1.1;
-        g.lock = t + .74;
+        g.hurt = t + 1.6;
+        g.lock = t + 1;
         g.downs++;
-        const lost = Math.min(g.score, 85);
-        g.score -= lost;
+        const lost = knock(g, 150, TAGC);
         g.event = 'TAGGED';
         g.penaltyUntil = t + 1.04;
         g.penalty = lost ? 'TAGGED −' + lost : 'TAGGED'
@@ -247,8 +282,7 @@ export function pressure(g, dt) {
             g.hurt = t + 1;
             g.lock = t + .85;
             g.hold = false;
-            const lost = Math.min(g.score || 0, 120);
-            if (g.stage !== undefined) g.score -= lost;
+            const lost = g.stage === undefined ? 0 : knock(g, 200, TAGC + 2);
             g.event = 'FLANKED';
             g.penaltyUntil = t + 1.04;
             g.penalty = lost ? 'FLANKED −' + lost : 'FLANKED'
