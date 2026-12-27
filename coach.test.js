@@ -216,7 +216,7 @@ test('"Throw now!" is gone when the robots stop being dizzy', () => {
     assert.ok(seen > 1000, seen + ' frames')
 })
 
-test('"They are dizzy" comes at once and is gone before a robot aims again', () => {
+test('"You fooled them!" comes at once and is gone before a robot aims again', () => {
     const g = start()
     init(g, 3)
     Object.assign(g, {stage: 2, t: 95, claim: 1, watch: 0, pad: pads.findIndex(p => p.lane === 2), move: null, trapReady: true, rewardUntil: 0, warning: null})

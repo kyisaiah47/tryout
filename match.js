@@ -357,7 +357,7 @@ export function update(g, dt) {
     for (let b of g.bots) {
         if (t < b.dead) continue
         if (holdFire(g)) b.next = Math.max(b.next, t + 1.2)
-        // Fooled robots do not aim while the sign says they are dizzy.
+        // Fooled robots do not aim while the sign says they were fooled.
         if (g.rewardUntil > t) b.next = Math.max(b.next, t + .66 + b.i * .2)
         if (t < b.next) continue
         let slow = g.clumsy > t,

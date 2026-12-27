@@ -53,7 +53,7 @@ function wanted(g, m) {
         urgent: true,
         text: 'Let go <b>to hide!</b>'
     }
-    if (g.rewardUntil > t) return {id: 'fooled', win: true, text: 'You fooled them! <b>They are dizzy</b>'}
+    if (g.rewardUntil > t) return {id: 'fooled', win: true, text: 'You fooled them! <b>Throw again!</b>'}
     // What hit you, with the arrow on the robot that did it.
     if (g.hitBy?.why === 'eye' && g.volley && !g.volley.done) return {id: 'ouch-eye', text: ouch.eye, pad: leave(g, g.volley.lane)}
     if (g.hitBy && g.hitBy.why !== 'eye' && t >= g.hitAt && t < g.hitAt + 2.6) return {id: 'ouch-' + g.hitBy.why, text: ouch[g.hitBy.why],
@@ -126,7 +126,7 @@ function wanted(g, m) {
     // While the word about the last throw is still up, the sign does not cheer the next one on.
     return g.trapReady && !(t < (g.hush || 0))
         ? {id: 'strike', text: 'They look the wrong way. <b>Throw!</b>', bot: open?.[1]}
-        : {id: 'teach', text: 'Avoid the eye\'s lane. <b>Drain their batteries</b>', bot: open?.[1]}
+        : {id: 'teach', text: 'Avoid the eye\'s lane. <b>Beat all three robots</b>', bot: open?.[1]}
 }
 
 /** Closest cover outside one lane. */
@@ -158,7 +158,7 @@ export function coach(g) {
     if (m.peeking && !g.hold) g.peeked = true
     const next = wanted(g, m)
     // A finished lesson moves on at once. Everything else stays up long enough to read.
-    // "They are dizzy" comes at once and leaves with the daze, so it never stands over a robot that aims again.
+    // "You fooled them!" comes at once and leaves with the daze, so it never stands over a robot that aims again.
     // "Throw now!" leaves with the daze too, and "Switch lanes" once they run for another lane.
     const rest = next.id === 'fooled' || ['fooled', 'slipped'].includes(m.line?.id) ? 0 : m.line?.id === 'switch' ? .4 : m.line?.urgent ? .8 : ['throw', 'dodge', 'eye', 'ouch-eye'].includes(m.line?.id) || m.line?.id === 'core' && g.claim ? 0 : 2
     if (!m.line || m.line.id === next.id || next.urgent || g.t - m.since >= rest) {
