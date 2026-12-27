@@ -1,0 +1,8 @@
+One scripted match, outside requests blocked, scoreboard open in a second window. Mac, headless Chrome, 1600 x 900. December 27, 2026. Made with tools/offline.mjs.
+ready to play        557 ms
+match length         108.9 s
+back to start alone  12.0 s after the end
+one full turn        121 s, about 29 players an hour
+requests             6, outside this computer 0
+downloaded           857517 bytes
+page errors          0

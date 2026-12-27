@@ -106,3 +106,33 @@ A full scripted match in the browser, clicking where a person would, ended at 20
 Four rounds of blind reads, including what failed, are in [LOOK.md](LOOK.md).
 
 The new build then ran for 15 minutes in one visible-size (1,600 pixel) headless Chrome window on the Mac's graphics chip. 30 half-minute samples, lowest 59 frames per second, longest gap between frames 317 ms, 7 matches finished, 0 errors. The browser was capped at 60. JavaScript memory read 39.6 MB in every sample, but Chrome rounds that number, so it only shows that nothing large leaked. One computer, scripted player. The [log](evidence/browser-endurance.jsonl) replaces the older one described above.
+
+## Third rooftop: one lesson at a time (Dec 27)
+Win counts above belong to earlier builds. [styles.txt](evidence/styles.txt) and [noisy.txt](evidence/noisy.txt) hold this one.
+
+**Robots apart.** `node tools/spacing.js` plays 30 seeds and measures the gap between robots that are up. Below 1.00 robot width they overlap on screen.
+
+| Round | Time overlapping, before | After | Closest, after |
+|---|---:|---:|---:|
+| 1 | 31.7% | 0.0% | 1.04 widths |
+| 2 | 69.9% | 0.0% | 1.10 widths |
+| 3 | 37.5% | 0.0% | 0.99 widths |
+
+The closest moment in round 3 is a hair under one width and too short to show in the percentage. The cause was found in WebStorm's graphical debugger and the code was split out with its Extract Method. The story and the screenshots are in [AI_SHOWCASE.md](AI_SHOWCASE.md).
+
+**Balance.** Same 30 seeds, slower and less exact scripted aim:
+
+| Script | Wins of 30 |
+|---|---:|
+| Flank | 22 |
+| Entry | 20 |
+| Answer each read | 19 |
+| Stay left, learning off | 19 |
+| Precision | 13 |
+| Set a habit, then break it by the clock | 7 |
+| Stay left | 2 |
+| Switch once | 1 |
+
+These seeds were used for tuning. On 90 fresh seeds: flank 65, stay left with learning off 57, answer each read 56, entry 55, precision 42, trick by the clock 24, stay left 8. The aim errors are invented, so none of this predicts how often visitors win. The harsher `node visitors.js` test still lost every lane match with or without learning and shows nothing about it.
+
+**Checks.** 27 automated checks pass. New ones cover the order of the lessons, the eye opening inside nine seconds in at least 27 of 30 seeds, and robot spacing. Thirty clean resets passed, the slowest in 40.6 ms. A full scripted match with all outside requests blocked is in [offline-booth.txt](evidence/offline-booth.txt). The 15-minute browser run was made with the build before this one and was not repeated.

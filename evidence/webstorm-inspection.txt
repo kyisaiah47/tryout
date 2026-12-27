@@ -1,0 +1,26 @@
+WebStorm 2026.3.2 code inspection, project profile "Arena", run with WebStorm's own command: webstorm inspect
+December 27, 2026. Before and after the fixes.
+
+Inspection                          before  after
+CssUnknownTarget                         3      3
+CssUnresolvedCustomProperty              1      1
+CssUnusedSymbol                          4      2
+DuplicatedCode                           5      0
+GrazieInspection                        13     13
+GrazieStyle                             15     15
+HtmlUnknownTarget                        1      1
+JSCheckFunctionSignatures                6      6
+JSIgnoredPromiseFromCall                 1      1
+JSJQueryEfficiency                       2      2
+JSUnresolvedReference                   12     12
+JSUnusedGlobalSymbols                    1      0
+JSUnusedLocalSymbols                     7      1
+JSValidateTypes                          3      3
+PointlessArithmeticExpressionJS          1      0
+UnnecessaryLocalVariableJS               1      1
+Total                                   76     61
+
+Fixed: five copies of the canvas and lettering code in sign.js became two small functions; unused names in
+props.js, court.js, athlete.js, main.js and coach.js and unused button styles in index.html were removed.
+Left: spelling style in documents, files that only exist after a build, browser and Node names WebStorm
+does not know without extra type packages, and the sound button styles, which are switched on from JavaScript.

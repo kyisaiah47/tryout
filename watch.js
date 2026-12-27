@@ -41,13 +41,6 @@ export function makeWatch({T, s, mesh, group}) {
         ctx.fillStyle = g
         ctx.fillRect(0, 0, 256, 256)
     })
-    const pool = mask(ctx => {
-        const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128)
-        for (const [p, a] of [[0, .85], [.58, .25], [.65, 1], [.72, .22], [1, 0]])
-            g.addColorStop(p, 'rgba(255,255,255,' + a + ')')
-        ctx.fillStyle = g
-        ctx.fillRect(0, 0, 256, 256)
-    })
 
     function layer(parent, geometry, map, order) {
         const m = mesh(parent, geometry, gold, 0, .012, 0, false)
@@ -73,7 +66,6 @@ export function makeWatch({T, s, mesh, group}) {
     rim.material.color.setHex(0x122741)
     const eye = floor(4.6, 2.5, lens, -3), pupil = floor(1.35, 1.35, iris, -3)
     rim.position.z = eye.position.z = pupil.position.z = 4.95
-    const target = floor(3.36, 3.36, pool, -2)
 
     // A tapered sheet with a horizontal cross-section at each height. All rays
     // end flush with the court, regardless of the robot's approach angle.
@@ -130,10 +122,8 @@ export function makeWatch({T, s, mesh, group}) {
         rim.position.x = eye.position.x = inward
         pupil.scale.y = Math.min(1, open * 1.2)
         pupil.position.x = inward + Math.max(-.85, Math.min(.85, (look - x) * .16))
-        const tx = target.position.x = .72 * Math.sin(t * 1.7)
-        const tz = target.position.z = .2 + 2.9 * Math.sin(t * 1.28)
-        target.material.color.setHex(color)
-        target.material.opacity = power * fade
+        // The beams sweep the lane. There is no circle on the floor for it: circles are places to stand.
+        const tx = .72 * Math.sin(t * 1.7), tz = .2 + 2.9 * Math.sin(t * 1.28)
         for (let i = 0; i < beams.length; i++) {
             const b = bots[i], m = beams[i]
             m.visible = !!b?.up && power > 0 && fooled < 1

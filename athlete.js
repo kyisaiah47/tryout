@@ -1,4 +1,4 @@
-const {sin, cos, PI, min, max, exp} = Math
+const {sin, cos, PI, max, exp} = Math
 const mix = (a, b, u) => a + (b - a) * u
 const smooth = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u)
 
@@ -198,5 +198,5 @@ export function makeAthlete({T, s, mesh, group}) {
         first = false
     }
 
-    return {root, pose}
+    return {root, pose, jacket}
 }

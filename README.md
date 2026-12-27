@@ -4,9 +4,9 @@
 
 ## Run a booth
 
-With Node installed, run `npm ci` and `npm run build` once before the event. Copy the resulting dist folder onto the booth computer. Inside that folder run `python3 -m http.server 8768 --bind 127.0.0.1` and open http://127.0.0.1:8768/ in a WebGL2 browser. Both screens can now run without Wi-Fi. Click Scoreboard and move that window to the second monitor. Keep both windows visible and on the same origin. Sound starts off.
+With Node installed, run `npm ci` and `npm run build` once before the event. Copy the resulting dist folder onto the booth computer. Inside that folder run `python3 -m http.server 8768 --bind 127.0.0.1` and open http://127.0.0.1:8768/ in a WebGL2 browser. Both screens can now run without Wi-Fi. Click Scoreboard and move that window to the second monitor. Keep both windows visible and on the same origin. Sound starts off. The large tag under Play turns it on. [What a booth needs](BOOTH.md) has the timings.
 
-The game stores today's top ten scores with preset call signs in this browser. Replay frames live only in memory. Play again starts a fresh match. Next player returns to the automatic demonstration. The result stays for 12 seconds. Tapping the name tag turns to the next call sign and gives you 12 more. Role labels are for fun. Reaction time measures the median delay between an opponent appearing and releasing a successful throw.
+The game stores today's top ten scores with preset call signs in this browser. Replay frames live only in memory. Again starts a fresh match. New player returns to the automatic demonstration. The result stays for 12 seconds. Tapping the name tag turns to the next call sign and gives you 12 more. Role labels are for fun. Reaction time measures the median delay between an opponent appearing and releasing a successful throw.
 
 ## Match
 Click robots to throw. Aim ahead of a fast target. Click a circle on the floor to sprint and slide into cover. Hold down on yourself to stand up, drag onto a robot to take a steady shot, then release to duck. Red on the floor means a tag is coming. Move.
@@ -22,10 +22,10 @@ Run npm test for the controller and match checks, node trajectories.js --save to
 
 Left gives 35% faster throws. The middle path gets close to the core. Right earns 24 extra points per hit. A flank catches stationary players even if they duck.
 
-The robots learn which lane you throw from. The big eye over the back of the court turns to the lane they expect next. Throw from that lane and a robot may knock the disc away: "They knew!". Throw from another lane and it scores extra: "Fooled!". So the way to win is to show a habit, then break it.
+The robots learn which lane you throw from. After a few throws from one lane they turn to it, the lane goes red and a big eye opens on its floor. Throw from that lane and a robot may knock the disc away: "They knew!". Throw from another lane and it scores extra: "Fooled!". So the way to win is to show a habit, then break it.
 
 ## Behind the match
 
-[AI workflow story](AI_SHOWCASE.md) • [WebStorm and gameplay notes](BUILD.md) • [Comparison rounds](COMPARE.md)
+[Approach and method](METHOD.md) • [Booth plan](BOOTH.md) • [AI workflow story](AI_SHOWCASE.md) • [WebStorm and gameplay notes](BUILD.md) • [Comparison rounds](COMPARE.md)
 
 To repeat the browser endurance check, build the game, then run `python3 tools/endurance.py > trial.jsonl`. Open http://127.0.0.1:8783 in a fresh, visible browser window with no other game windows open. Do not reload. The script uses the actual canvas and emits a sample every 30 seconds for 15 minutes. Frame rate here counts animation callbacks. Browser heap size is optional and excludes GPU memory. This intentionally sends precise synthetic input and automatically restarts completed matches. The test harness is excluded from the public build.

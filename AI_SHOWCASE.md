@@ -19,13 +19,27 @@ The first grey setup had the opposite problem from a fair match. Left alone lost
 
 A second instance of WebStorm refused to start against the running profile. Separate configuration and cache paths let its command-line formatter and inspectors work on the game. The [Arena inspection profile](.idea/inspectionProfiles/) caught an unused demo flag and repeated selectors. One warning assumed our short selector helper was jQuery. It was plain JavaScript. I checked the call sites, cached the frequently used labels and wired up the demo mode. See [the inspection excerpt](evidence/before.xml).
 
-The installed WebStorm Node integration [reported test events](evidence/reporter.txt). Node ran the assertions. Node Inspector, separately, stopped inside the prediction function and collected a CPU profile. [Breakpoint and samples](evidence/node-inspector.txt). The project does not claim a Junie session or a graphical WebStorm debugging session.
+The installed WebStorm Node integration [reported test events](evidence/reporter.txt). Node ran the assertions. Node Inspector, separately, stopped inside the prediction function and collected a CPU profile. [Breakpoint and samples](evidence/node-inspector.txt). 
+
+### Catching two robots in one spot
+
+Reviewers kept saying that two robots at the back melted into one. A short script, [tools/spacing.js](tools/spacing.js), measures the gap between robots over 30 matches. It counted robots overlapping 31.7%, 69.9% and 37.5% of the time in the three rounds. A number says how often, not why.
+
+So I opened the project in WebStorm's window and ran the *Robot spacing* configuration under the debugger. It stopped with two robots 0.29 robot widths apart. An expression typed into the debugger answered the question: the Shield robot had swung 2.74 units inward at 20.2 seconds while the Spotter stood at -1.73. Each robot swayed on its own path and nothing kept the paths apart. [Screenshot of the stopped debugger](evidence/webstorm-debug-overlap.png).
+
+The positions were worked out in the middle of a long `update` function. WebStorm's Extract Method pulled those lines into their own function, now called `formation` in [match.js](match.js). [Screenshot of the refactoring](evidence/webstorm-extract-method.png). With the code in one place, each robot got its own post and a sway that cannot reach its neighbour. The overlap went to 0.0% in all three rounds, and [spacing.test.js](spacing.test.js) keeps it there.
+
+* **Test runner.** The coach tests ran in WebStorm's test window: [8 of 8 passed](evidence/webstorm-tests.png). The full set of 27 ran in the terminal.
+* **Inspection.** WebStorm's inspection listed 76 findings. It found five copies of the same lettering code in [sign.js](sign.js), which are now two small functions, plus seven unused names. After the fixes 61 remain, most of them spelling style and browser names. [Before and after](evidence/webstorm-inspection.txt).
+* **Run configurations.** Build, Tests, Robot spacing and Balance proof are in [.idea](.idea/runConfigurations), so anyone who opens the project gets them. They were written as files, not in WebStorm's dialog.
+
+What did not work: a breakpoint with a condition made the match so slow that I stopped that run. WebStorm offered no profiling for this setup, so the CPU samples come from Node. Junie has not been used.
 
 ## The test the scripts missed
 
 A blind agent found the target and tried the circles on the floor but landed no hits in ten seconds. A second reached the core and still thought the opening countdown belonged to them. Those observations led to a clearly separate demo, easier robot targets, an explicit capture marker and separate hit and core counters. An earlier script had been aiming at exact coordinates.
 
-The [scripted matches](proof.js) then got slower reactions and shakier aim. Over the same 30 seeds, always staying left won 4. The same player against robots with learning switched off won 18. Answering each prediction won 19. These are scripts, not visitor statistics. A harsher [stress test](visitors.js) with no dodging lost every lane match with or without learning, so it shows nothing about learning. We publish both.
+The [scripted matches](proof.js) then got slower reactions and shakier aim. Over the same 30 seeds, always staying left won 2. The same player against robots with learning switched off won 19. Answering each prediction won 19. These are scripts, not visitor statistics. A harsher [stress test](visitors.js) with no dodging lost every lane match with or without learning, so it shows nothing about learning. We publish both.
 
 ## The screen told people everything at once
 
@@ -35,6 +49,10 @@ The next review was about what a passer-by sees. Score, clock, hints and warning
 * Round 2: movement was clear. The eye read as "watching me", not "guessing my next lane".
 * Round 4: 7 of 10 for prediction, 6 of 10 overall. They still counted about seven messages in 11 seconds.
 
-One of the changes on the way was a sentence. The hint stopped describing the robots and started describing you: "See the eye? They expect you in this lane." All four rounds are in [LOOK.md](LOOK.md). The reviewers were AI agents, not visitors.
+One of the changes on the way was a sentence. The hint stopped describing the robots and started describing you: "They expect you here. Run to another lane."
+
+The next problem was timing. The eye showed up before the player had any habit, so it was only a rule on a sign. Now the first ten seconds hold three lessons, one at a time, and each waits until the player has done it: throw, run, then the eye. The eye opens after a few throws from one lane, at the moment the robots turn to that lane. That took four more rounds. In round 8 it never opened, because one lucky hit had left the robots dizzy. Round 9 scored 7 of 10 and the reviewer explained the game unprompted: the robots learn your lane, so you switch and hit them while they watch the old one. It also said the lesson feels scripted, which is fair.
+
+All nine rounds are in [LOOK.md](LOOK.md). The reviewers were AI agents, not visitors.
 
 [Build diary](BUILD.md) · [Automated checks](adaptive.test.js) · [Play the game](https://kyisaiah47.dev/hackathons/tryout/)

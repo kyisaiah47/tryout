@@ -4,7 +4,7 @@ import {attacking, coach, watching} from './coach.js'
 import {makeCore} from './core3d.js'
 import {decor} from './court.js'
 import {makeHud} from './hud.js'
-import {init, guarded, habit} from './match.js'
+import {init, guarded, habit as noticed} from './match.js'
 import {kit} from './kit.js'
 import {makeProps} from './props.js'
 import {makePennant, makeRoll, makeSign, makeWords} from './sign.js'
@@ -41,7 +41,6 @@ function mesh(p, geo, color, x, y, z, lit = true) {
     return a
 }
 
-const box = (p, x, y, z, w, h, d, k) => mesh(p, new T.BoxGeometry(w, h, d), k, x, y, z)
 const oval = (p, x, y, z, w, h, d, k) => {
     let a = mesh(p, new T.SphereGeometry(1, 22, 16), k, x, y, z);
     a.scale.set(w, h, d);
@@ -74,7 +73,6 @@ function robot() {
     }
     oval(a, 0, .86, 0, .52, .2, .5, dark)
     ring(a, 0, .7, 0, .36, teal)
-    ring(a, 0, .06, 0, .96, red)
     return a
 }
 
@@ -118,9 +116,11 @@ function aimBeam(m, b) {
 }
 
 const sign = makeSign({T, group, mesh, soft}), words = makeWords({T, s})
-const pennant = makePennant({T, group, mesh}), props = makeProps({T, s, mesh, soft, group, oval, ring})
+const pennant = makePennant({T, group, mesh}), props = makeProps({T, s, mesh, group})
 const watch = makeWatch({T, s, mesh, soft, group, oval, ring})
-const worn = [0, 1, 2].map(kind => props.worn(kind, hero.root))
+const worn = [0, 1, 2].map(kind => props.worn(kind, hero.jacket))
+// Drawn after the called circle, so a circle behind the player stays behind.
+hero.root.traverse(m => { if (m.isMesh && !m.material.transparent) m.renderOrder = 6 })
 let fontsReady = 0, showing = ''
 const hud = makeHud({sign, words, core: coreAt, say: $('#line')})
 document.fonts?.load('400 40px Lilita').then(() => {
@@ -139,6 +139,15 @@ Object.assign(shaft.material, {transparent: true, depthWrite: false, side: T.Dou
 }
 const GEAR = ['Shield', 'Decoy', 'Bounce'], CAMERA = {y: 7.4, z: 14.4, look: 2.7}
 let landed = null, ended = 0
+/** What the robots show they know. In a real first round that starts with the lesson about the eye. */
+const habit = g => {
+    const seen = noticed(g)
+    if (!live || idle || g.stage) return seen
+    const eyed = g.coach?.eyed
+    if (!eyed) return {...seen, sure: 0}
+    // The eye and every robot turn at the same moment, and stay on that lane while the sign explains it.
+    return g.coach.fled ? seen : {lane: g.coach.eyeLane, sure: T.MathUtils.smoothstep(g.t - eyed, 0, .35)}
+}
 document.body.classList.toggle('free', practice)
 for (let [key, min, max, step] of [['throwSpeed', 20, 90, 1], ['sprint', 7, 25, 1], ['slide', .08, .42, .01], ['peek', .05, .4, .01]]) {
     let l = document.createElement('label');
@@ -179,6 +188,7 @@ function reset(attract) {
     idle = attract;
     // The court waits for the first throw, so nobody loses time reading.
     g.started = false;
+    g.lesson = true;
     opened = performance.now();
     clip = [];
     best = [];
@@ -190,7 +200,7 @@ function reset(attract) {
     hud.clear()
     $id('intro').hidden = !idle;
     $id('card').hidden = true;
-    $id('nick').textContent = names[0];
+    $id('who').textContent = names[0];
     ended = 0;
     landed = null
 }
@@ -225,6 +235,7 @@ if (live) {
     const hush = on => {
         $id('sound').classList.toggle('live', on);
         $id('sound').setAttribute('aria-pressed', on)
+        $id('loud').textContent = on ? 'Sound is on' : 'Turn sound on'
     }
     $id('sound').onclick = async () => {
         if (!ctx) ctx = new AudioContext(); else if (ctx.state === 'running') {
@@ -241,7 +252,7 @@ if (live) {
         if (!current) return
         ending = performance.now() + STAY
         current.name = names[(names.indexOf(current.name) + 1) % names.length]
-        $id('nick').textContent = current.name
+        $id('who').textContent = current.name
         publish()
     }
     $id('again').onclick = () => performance.now() > settled && reset(false)
@@ -283,7 +294,7 @@ function showCard() {
         stats: [
             [current.accuracy + '%', 'throws that hit'],
             [current.median === null ? '–' : (current.median / 1000).toFixed(1) + ' s', 'reaction time'],
-            [String(current.surprises), 'surprise hits'],
+            [String(current.surprises), 'times you fooled them'],
             [current.habit, 'habit they spotted']
         ],
         note: 'Just for fun, not a scientific test'
@@ -433,8 +444,8 @@ function guide(t, dt) {
     // One arrow, on the thing the board is talking about.
     const b = g.bots[line.bot], [above, color] = line.id === 'goal' ? [[coreAt.x - 3.1, BALL, coreAt.z], 0xffc234]
         : line.id === 'core' ? [[pads[10].x, .5, pads[10].z + .33], 0xffc234]
-            : b?.dead <= t ? [[b.x, b.kind === 'Spotter' || b.kind === 'Captain' ? 4.9 : 3.3, b.z + .3], 0xffc234]
-                : line.pad >= 0 ? [[pads[line.pad].x, .5, pads[line.pad].z + .33], line.urgent ? 0xff5a36 : 0x4df5d5]
+            : b?.dead <= t ? [[b.x, b.kind === 'Spotter' || b.kind === 'Captain' ? 4.9 : 3.3, b.z + .3], line.culprit ? 0xff5a36 : teal]
+                : line.pad >= 0 ? [[pads[line.pad].x, .5, pads[line.pad].z + .33], 0x4df5d5]
                     : line.self && !g.move ? [[g.x, 2.3, g.z], 0x4df5d5] : []
     props.pointer.visible = show && !board && !!above
     if (above) {
@@ -444,26 +455,28 @@ function guide(t, dt) {
         props.pointer.rotation.z = line.id === 'goal' ? Math.PI / 2 : 0
     }
     props.gadgets.forEach((m, i) => {
-        m.visible = show && !!line.gadgets
+        m.visible = show && !!line.gadget && line.pad === i + 3
         m.position.set(pads[i + 3].x, 1.75, pads[i + 3].z - .7);
         m.spin(t)
     })
     worn.forEach((m, i) => m.visible = g.gear === GEAR[i] && !idle)
 
-    // Circles stay quiet until moving is the thing to do.
+    if (show) hud.pickup(g)
+    // White is you, teal is what to click next, gold takes the core, red is danger. At most two show at once.
     const over = hover && show ? pick(...hover) : {}
     canvas.style.cursor = over.pad !== undefined ? 'pointer' : 'crosshair'
     covers.forEach((m, i) => {
         const here = i === g.pad && !g.move,
-            called = i === line.pad || line.id === 'core' && i === 10 || line.gadgets && i > 2 && i < 6
-        // Only the circle to use next is lit, plus the one under the pointer and the one being run to.
-        const loud = called || over.pad === i || g.move?.id === i
-        m.material.transparent = true
+            called = !g.move && over.pad === undefined && (i === line.pad || line.id === 'core' && i === 10)
+        // Next to your own there is one more: the one being run to, else the one under the pointer, else the one to use next.
+        const loud = called || (g.move ? g.move.id === i : over.pad === i)
+        // The called circle lies over cover but under the player.
+        m.material.transparent = !called
         const gold = line.id === 'core' && i === 10
         m.material.color.setHex(here ? g.warning ? red : white : gold ? 0xffc234 : teal)
-        // The gold ring sits behind the barrel, so it draws on top of it.
-        m.material.depthTest = !gold
-        m.renderOrder = gold ? 5 : 0
+        // Cover hides most of a circle, so the one to click draws on top of it.
+        m.material.depthTest = !called
+        m.renderOrder = called ? 5 : 0
         m.material.opacity = here || loud ? 1 : 0
         m.scale.setScalar(called && !calm ? (gold ? 1.6 : 1.12) + .12 * Math.sin(t * 9) : gold ? 1.6 : over.pad === i ? 1.12 : 1)
     })
@@ -474,8 +487,8 @@ function guide(t, dt) {
     watch.update(t, dt, {
         look: g.x,
         lane: seen.lane,
-        sure: g.done || !g.stage && live && !idle && !g.coach?.eyed ? 0 : seen.sure,
-        locked: g.stage === 2 && !g.done,
+        sure: g.done ? 0 : seen.sure,
+        locked: (g.stage === 2 || line.id === 'eye' || line.id === 'slipped') && !g.done,
         fooled: left > 0 && left <= 1.5 ? 1 - left / 1.5 : 0,
         bots: g.bots.map(b => ({x: b.x, z: b.z, up: b.dead <= t && !g.done}))
     })
@@ -525,7 +538,7 @@ function draw(ms) {
     hero.pose({
         t, dt, peek: g.peek, moving: !!g.move, sliding: !!g.slide,
         dx: to ? to.x - g.move.x : 0, dz: to ? to.z - g.move.z : -1,
-        throwAge: t - thrownAt, hurtAge: g.hitAt && t >= g.hitAt ? t - g.hitAt : 99,
+        throwAge: g.done ? 99 : t - thrownAt, hurtAge: g.hitAt && t >= g.hitAt ? t - g.hitAt : 99,
         won: !!g.done && !!g.won, lost: !!g.done && !g.won
     })
     sparks.forEach((m, i) => {
@@ -536,13 +549,17 @@ function draw(ms) {
             m.scale.setScalar(1.5 - age * 3)
         }
     })
-    flanker.visible = !!g.warning && !g.done
-    incoming[4].visible = flanker.visible && g.remaining < .66
+    // The robot that caught you stays beside you while the sign explains it.
+    const caught = g.hitBy?.why === 'still' && t >= g.hitAt && t < g.hitAt + 1.6 && !g.move
+    flanker.visible = (!!g.warning || caught) && !g.done
+    incoming[4].visible = flanker.visible && !caught && g.remaining < .66
     if (flanker.visible) {
-        const x = g.x + (g.x > 0 ? -1 : 1) * (4 + g.remaining)
-        flanker.position.set(x, 1.6, g.z - 2)
+        const x = g.x + (g.x > 0 ? -1 : 1) * (4 + (caught ? 0 : g.remaining))
+        // It comes in nearer to the camera, low in the picture, so it leaves the robots at the wall in view.
+        const z = Math.max(g.z - 2, Math.min(g.z + 5, 1.4))
+        flanker.position.set(x, 1.6, z)
         let f = clamp(g.remaining / .66, 0, 1)
-        incoming[4].position.set(g.x + (x - g.x) * f, 1 + 2 * f, g.z - 2 * f)
+        incoming[4].position.set(g.x + (x - g.x) * f, 1 + 2 * f, g.z + (z - g.z) * f)
     }
     bots.forEach((a, i) => {
         let b = g.bots[i];
@@ -578,7 +595,7 @@ function draw(ms) {
             // Their eyes sit on the lane they expect, and turn to the player only to throw.
             gaze: attack ? Math.atan2(g.x - b.x, g.z - b.z) : Math.atan2((seen.lane - 1) * 6.6 * seen.sure + g.x * (1 - seen.sure) - b.x, 1 - b.z),
             focus: g.done ? 0 : seen.sure, bat: hop >= 0 && hop < 1 ? 1 - hop : 0,
-            dizzy: g.done && g.won ? 1 : clamp(((g.clumsy || 0) - t - 2.2) / .4, 0, 1)
+            dizzy: g.done && g.won ? 1 : g.coach?.line?.id === 'eye' ? 0 : clamp(((g.clumsy || 0) - t - 2.2) / .4, 0, 1)
         })
     })
     if (!practice) guide(t, dt)

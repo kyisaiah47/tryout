@@ -15,17 +15,31 @@ const roundRect = (c, x, y, w, h, r) => {
     c.roundRect(x, y, w, h, r)
 }
 
+/** A canvas and the texture that shows it, set up the same way for every painted cloth and board. */
+function canvas(T, width, height) {
+    const el = Object.assign(document.createElement('canvas'), {width, height}), map = new T.CanvasTexture(el)
+    map.colorSpace = T.SRGBColorSpace
+    map.anisotropy = 8
+    return {c: el.getContext('2d'), map}
+}
+
+/** Writes one line, shrunk to fit its room. */
+const write = c => (str, size, x, y, color, align = 'left', room = 1300) => {
+    const font = px => c.font = `400 ${px}px Lilita, Court, sans-serif`
+    font(size)
+    const wide = c.measureText(str).width
+    if (wide > room) font(size * room / wide)
+    c.textAlign = align
+    c.fillStyle = color
+    c.fillText(str, x, y)
+}
+
 export function makeSign({T, group, mesh, soft}) {
     const W = 2400, H = 350, wide = 24, high = 3.5
     const root = group()
     root.position.set(0, 9.05, -17.2)
     root.scale.setScalar(.92)
-    const el = document.createElement('canvas'), c = el.getContext('2d')
-    el.width = W;
-    el.height = H
-    const map = new T.CanvasTexture(el)
-    map.colorSpace = T.SRGBColorSpace;
-    map.anisotropy = 8
+    const {c, map} = canvas(T, W, H)
     soft(root, 0, 0, -.28, wide + .7, high + .7, .5, p.frame, .24)
     soft(root, 0, 0, -.12, wide + .16, high + .16, .3, 0x122741, .1)
     const face = mesh(root, new T.PlaneGeometry(wide, high), 0xffffff, 0, 0, .06, false)
@@ -192,13 +206,10 @@ export function makeSign({T, group, mesh, soft}) {
 /** Short painted words that pop where something happened and drift away. */
 export function makeWords({T, s}) {
     const colors = {good: MINT, big: GOLD, bad: '#ff5a3c', '': CREAM}
-    // One word at a time, so nothing piles up around the action.
-    const word = (() => {
-        const el = document.createElement('canvas');
-        el.width = 768;
-        el.height = 300
-        const map = new T.CanvasTexture(el);
-        map.colorSpace = T.SRGBColorSpace
+    // One result at a time, so nothing piles up around the action. A gadget's note has its own place
+    // at the player's feet, so the next hit does not wipe it before it is read.
+    const make = () => {
+        const {c, map} = canvas(T, 768, 300)
         const m = new T.Sprite(new T.SpriteMaterial({
             map,
             transparent: true,
@@ -209,12 +220,13 @@ export function makeWords({T, s}) {
         m.renderOrder = 30;
         m.visible = false;
         s.add(m)
-        return {m, el, c: el.getContext('2d'), map, born: -9, life: 1, size: 1, y: 0, loud: false}
-    })()
+        return {m, c, map, born: -9, life: 1, size: 1, y: 0, loud: false}
+    }
+    const word = make(), note = make(), both = [word, note]
 
     function say(text, points, tone, x, y, z, t) {
         // A big moment gets the court to itself.
-        const w = word, age = t - w.born
+        const w = tone === 'note' ? note : word, age = t - w.born
         if (w.loud && age >= 0 && age < (tone === 'big' ? 0 : tone === 'bad' ? .5 : 1)) return
         const c = w.c, change = points ? (points > 0 ? '+' : '−') + Math.abs(points) : ''
         c.clearRect(0, 0, 768, 300);
@@ -241,12 +253,12 @@ export function makeWords({T, s}) {
         w.y = y;
         w.born = t;
         w.loud = tone === 'big' || tone === 'bad';
-        w.life = tone === 'big' || tone === 'bad' ? 1.35 : .95;
+        w.life = tone === 'note' ? 1.9 : w.loud ? 1.35 : .95;
         w.size = tone === 'big' ? 1.25 : 1
     }
 
-    function update(t, camera, calm) {
-        const w = word, age = t - w.born
+    function drift(w, t, camera, calm) {
+        const age = t - w.born
         w.m.visible = age >= 0 && age < w.life
         if (!w.m.visible) return
         const pop = calm ? 1 : age < .1 ? .55 + age * 6 : Math.max(1, 1.15 - (age - .1) * 1.2)
@@ -257,10 +269,10 @@ export function makeWords({T, s}) {
     }
 
     return {
-        say, update, clear: () => {
-            word.born = -9;
-            word.m.visible = false
-        }
+        say, update: (t, camera, calm) => both.forEach(w => drift(w, t, camera, calm)), clear: () => both.forEach(w => {
+            w.born = -9;
+            w.m.visible = false
+        })
     }
 }
 
@@ -314,12 +326,7 @@ export function makePennant({T, group, mesh}) {
     const root = group(), W = 1500, H = 1180, w = 6.3, h = w * H / W
     root.scale.setScalar(.5)
     root.visible = false
-    const el = document.createElement('canvas'), c = el.getContext('2d')
-    el.width = W;
-    el.height = H
-    const map = new T.CanvasTexture(el)
-    map.colorSpace = T.SRGBColorSpace;
-    map.anisotropy = 8
+    const {c, map} = canvas(T, W, H)
     const geo = new T.PlaneGeometry(w, h, 24, 6).translate(0, -h / 2, 0), rest = geo.attributes.position.array.slice()
     const cloth = mesh(root, geo, 0xffffff, 0, 0, 0, false)
     Object.assign(cloth.material, {map, transparent: true, alphaTest: .5, side: T.DoubleSide, fog: false})
@@ -331,14 +338,7 @@ export function makePennant({T, group, mesh}) {
     }
 
     function paint({role, lead, why, score, stats, note}) {
-        const text = (str, size, x, y, color, align = 'left', room = 1300) => {
-            c.font = `400 ${size}px Lilita, Court, sans-serif`
-            const m = c.measureText(str).width
-            if (m > room) c.font = `400 ${size * room / m}px Lilita, Court, sans-serif`
-            c.textAlign = align;
-            c.fillStyle = color;
-            c.fillText(str, x, y)
-        }
+        const text = write(c)
         c.clearRect(0, 0, W, H)
         c.beginPath();
         c.moveTo(0, 0);
@@ -413,12 +413,7 @@ export function makePennant({T, group, mesh}) {
 export function makeRoll({T, group, mesh, camera}) {
     const root = group(camera), W = 900, H = 1500, w = 2.55, h = w * H / W
     root.position.set(5.5, 2.1, -7.4)
-    const el = document.createElement('canvas'), c = el.getContext('2d')
-    el.width = W;
-    el.height = H
-    const map = new T.CanvasTexture(el)
-    map.colorSpace = T.SRGBColorSpace;
-    map.anisotropy = 8
+    const {c, map} = canvas(T, W, H)
     const geo = new T.PlaneGeometry(w, h, 12, 16).translate(0, -h / 2, 0), rest = geo.attributes.position.array.slice()
     const cloth = mesh(root, geo, 0xffffff, 0, 0, 0, false)
     Object.assign(cloth.material, {map, transparent: true, alphaTest: .5, fog: false})
@@ -429,14 +424,7 @@ export function makeRoll({T, group, mesh, camera}) {
     }
     for (const j of [-1, 1]) mesh(root, new T.CylinderGeometry(.018, .018, 3, 6), 0xfff5db, j * (w / 2 - .25), 1.5, 0, false)
 
-    function text(str, size, x, y, color, align, room) {
-        c.font = `400 ${size}px Lilita, Court, sans-serif`
-        const m = c.measureText(str).width
-        if (m > room) c.font = `400 ${size * room / m}px Lilita, Court, sans-serif`
-        c.textAlign = align;
-        c.fillStyle = color;
-        c.fillText(str, x, y)
-    }
+    const text = write(c)
 
     let painted = ''
 

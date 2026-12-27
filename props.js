@@ -1,4 +1,4 @@
-export function makeProps({T, s, mesh, soft, group, oval, ring}) {
+export function makeProps({T, s, mesh, group}) {
     const navy = 0x122741, cream = 0xfff5db, gold = 0xffc234, mint = 0x4df5d5, red = 0xff3315
     const pointer = group(s)
 
@@ -87,8 +87,8 @@ export function makeProps({T, s, mesh, soft, group, oval, ring}) {
         const item = group(parent)
         build[kind](item)
         // Carried on the back like a rucksack, big enough to read from the camera.
-        item.position.set(0, 1.18, .62)
-        item.scale.setScalar(.62)
+        item.position.set(0, -.12, .5)
+        item.scale.setScalar(.56)
         return item
     }
 

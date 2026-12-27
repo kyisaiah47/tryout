@@ -164,7 +164,7 @@ export function kit({T, mesh, group}) {
             guarding = false, charge = 0, t = 0, hp = 4, gaze = 0,
             dizzy = 0, bat = 0, focus = 0
         } = {}) {
-            base.visible = original[13].visible = hp > 0
+            base.visible = hp > 0
             if (!base.visible) return
             const wide = shield.visible = kind === 'Shield'
             const thin = scout.visible = kind === 'Spotter'

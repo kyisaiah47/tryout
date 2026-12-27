@@ -11,7 +11,7 @@ function send(type, [u, v], buttons) {
 const down = at => { send('pointerdown', at, 1); hand.down = true }
 const drag = at => send('pointermove', at, 1)
 const up = () => { if (hand.down) { hand.down = false; canvas.dispatchEvent(new PointerEvent('pointerup', {bubbles: true, pointerId: 1})) } }
-let readAt = 0, throwAt = 0, runAt = 0, peekAt = 0, last = 0, games = 0, side = 0, over = false
+let readAt = 0, eyeAt = 0, throwAt = 0, runAt = 0, peekAt = 0, last = 0, games = 0, side = 0, over = false
 
 function player(now) {
     requestAnimationFrame(player)
@@ -22,7 +22,7 @@ function player(now) {
         if (!window.watchOnce && !document.getElementById('card').hidden) document.getElementById('again').click()
         return
     }
-    if (over || t < last) { over = false; readAt = throwAt = runAt = peekAt = 0; side = 0 }
+    if (over || t < last) { over = false; readAt = eyeAt = throwAt = runAt = peekAt = 0; side = 0 }
     last = t
     const danger = s.bots.some(b => b.up && b.attack)
     if (hand.down) {
@@ -40,11 +40,16 @@ function player(now) {
     if (s.line === 'peek' && t > throwAt) { down(s.pads[s.pad]); peekAt = t; return }
     // A newcomer reads the running hint before the first run.
     if (s.line === 'dodge' && !readAt) readAt = t + 1.1
+    if (s.line === 'eye' && !eyeAt) eyeAt = t + 1.6
+    // It does what the sign says: the lit circle first, then out of the lane with the eye.
+    if (s.line === 'dodge' && t > readAt || s.line === 'eye' && t > eyeAt) { if (moveTo(s.target)) return }
+    if (s.stage === 0 && t < 10 && !eyeAt) runAt = Math.max(runAt, 10)
     if (s.started && s.hits > 0 && t > Math.max(runAt, readAt || t + 1) && !danger) {
         const route = lane < 0 ? [4, 7, 3, 10, 5, 8, 12, 9] : lane === 0 ? [9, 6] : [11, 8]
         if (moveTo(route[side++ % route.length])) return
     }
-    if (t >= throwAt && !danger) {
+    // It stops to read the eye, as a person does.
+    if (t >= throwAt && !danger && s.line !== 'eye') {
         const b = s.bots.find(b => b.up && !b.guarded)
         if (b) { down(b.at); up(); throwAt = t + .95 }
     }

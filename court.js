@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
-export function decor({s, mesh, oval, ring, group, sun}) {
+export function decor({s, mesh, ring, group, sun}) {
     const ink = 0x122741, cream = 0xfff5db, mint = 0x01f6cb
     const scheme = new URLSearchParams(location.search).get('look')
     const leaves = [], flags = [], clouds = [], fans = [], covers = []
@@ -249,7 +249,7 @@ export function decor({s, mesh, oval, ring, group, sun}) {
         }
         if (type === 'bench') {
             slab(0, .51, 2.52, .98, .84, tint)
-            for (const j of [-1, 1]) slab(j * 1, .51, .16, 1, .89, steel)
+            for (const j of [-1, 1]) slab(j, .51, .16, 1, .89, steel)
             for (let n = -1; n <= 1; n++) slab(0, 1.04, 2.67, .14, .29, wood, -.7 + n * .32)
         } else if (type === 'trunk') {
             slab(0, .5, 2.23, .92, .91, tint)

@@ -136,7 +136,7 @@
 
     #play {
         right: 7cqw;
-        bottom: 8.5cqw
+        bottom: 9.5cqw
     }
 
     .badge {
@@ -164,30 +164,48 @@
         stroke-linejoin: round
     }
 
-    .badge .on {
-        display: none
-    }
-
-    .badge.live .on {
-        display: inline
-    }
-
-    .badge.live .off {
-        display: none
-    }
-
-    .badge.live {
-        border-color: var(--gold)
-    }
-
     #wall {
         left: 3cqw;
         bottom: 3cqw
     }
 
+    /* Sound starts off, as browsers require, so the way to turn it on hangs right under Play. */
     #sound {
-        left: 10.4cqw;
-        bottom: 3cqw
+        right: 5.4cqw;
+        bottom: 2cqw;
+        display: flex;
+        align-items: center;
+        gap: .8cqw;
+        font-size: 2.3cqw;
+        white-space: nowrap;
+        background: var(--cream);
+        border: .4cqw solid var(--ink);
+        border-radius: 1cqw;
+        padding: .6cqw 1.5cqw .7cqw 1.1cqw;
+        transform: rotate(1.5deg);
+        box-shadow: 0 .6cqw 1.2cqw #12274155
+    }
+
+    #sound svg {
+        width: 3cqw;
+        height: 3cqw;
+        fill: none;
+        stroke: var(--ink);
+        stroke-width: 2.6;
+        stroke-linecap: round;
+        stroke-linejoin: round
+    }
+
+    #sound .on, #sound.live .off {
+        display: none
+    }
+
+    #sound.live .on {
+        display: inline
+    }
+
+    #sound.live {
+        background: var(--mint)
     }
 
     #again {
@@ -230,6 +248,18 @@
         padding: .8cqw 1.5cqw 1cqw 3.6cqw;
         transform: rotate(-2deg);
         box-shadow: 0 .6cqw 1.2cqw #12274155
+    }
+
+    #nick small {
+        display: block;
+        font-size: 1.45cqw;
+        text-align: left;
+        opacity: .9
+    }
+
+    #who {
+        display: block;
+        text-align: left
     }
 
     #nick:before {
@@ -307,18 +337,19 @@
                 <path d="M11 28h10M16 22v6M9 17v-3M16 17V10M23 17v-5"/>
             </svg>
         </button>
-        <button id=sound class=badge aria-label="Sound" aria-pressed=false title="Sound">
+        <button id=sound aria-pressed=false>
             <svg viewBox="0 0 32 32">
                 <path d="M4 12h6l8-7v22l-8-7H4z"/>
                 <path class=off d="m23 12 7 8M30 12l-7 8"/>
                 <path class=on d="M23 11c3 3 3 7 0 10M27 7c5 5 5 13 0 18"/>
             </svg>
+            <span id=loud>Turn sound on</span>
         </button>
     </section>
     <section id=card hidden aria-label="Result">
         <div id=ring></div>
         <button id=again class=disc>Again</button>
-        <button id=nick title="Change your name">Guest</button>
+        <button id=nick title="Change your name"><small>Your name</small><span id=who>Guest</span></button>
         <button id=home>New player</button>
     </section>
 </main>

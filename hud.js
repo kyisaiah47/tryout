@@ -1,4 +1,4 @@
-import {bonus} from './match.js'
+import {bonus, lesson} from './match.js'
 import {plain} from './sign.js'
 
 // What the player hears back from the court: one short word, painted where it happened.
@@ -16,6 +16,7 @@ const cheers = {
     BLOCKED: ['Safe!', 'good', 'you'],
     TAGGED: ['Ouch!', 'bad', 'you'],
     FLANKED: ['Caught!', 'bad', 'you'],
+    'OLD LANE': ['Too early!', 'bad', 'hit'],
     'THEY SAW IT COMING': ['They knew!', 'bad', 'you'],
     'READ YOUR AIM': ['They knew!', 'bad', 'you'],
     'FLANK THE SHIELD': ['Blocked!', 'bad', 'land'],
@@ -23,21 +24,26 @@ const cheers = {
     'CLICK THE ROBOT': ['Missed', '', 'land']
 }
 
+const gadgets = {Shield: 'Shield: stops one hit', Decoy: 'Decoy: fools them', Bounce: 'Spring: beats shields'}
+
 export function makeHud({sign, words, core, say}) {
-    let last = 0, spoken = '', word = ''
+    let last = 0, spoken = '', word = '', gear
 
     function clear() {
         last = 0;
         word = '';
+        gear = undefined;
         words.clear()
     }
 
     /** Pops the word at the hit, with the points it earned or cost. */
     function impact(g, landed) {
-        const cheer = cheers[g.event], change = Math.round(g.score - last)
+        // During the lesson only results speak, not every blocked throw.
+        const cheer = lesson(g) && g.event === 'BLOCKED' ? null : cheers[g.event], change = Math.round(g.score - last)
         last = g.score
         if (!cheer) return
-        const [text, tone, place] = cheer
+        // Dodging one robot while another hits you is still a hit.
+        const [text, tone, place] = change < 0 && cheer[1] !== 'bad' ? cheers.TAGGED : cheer
         // Words float above the thing they describe, and stay below the scoreboard.
         // Near the middle they step aside, so the core stays in view.
         const aside = x => Math.abs(x) < 2.6 ? x + (x < 0 ? -2.3 : 2.3) : x
@@ -46,6 +52,16 @@ export function makeHud({sign, words, core, say}) {
                 : place === 'land' && landed ? [aside(landed.x), 3.3, landed.z + .5] : [g.x, 3.7, g.z]
         words.say(text, change, tone, ...at, g.t)
         word = text
+    }
+
+    /** A gadget says what it does, once, at the moment it is picked up. */
+    function pickup(g) {
+        if (g.gear && g.gear !== gear && !g.move) {
+            gear = g.gear;
+            // In front of the feet, so it never covers the robot to click.
+            words.say(gadgets[gear], 0, 'note', g.x, .5, g.z + 2, g.t);
+            word = gadgets[gear]
+        }
     }
 
     function board(g, line) {
@@ -61,7 +77,7 @@ export function makeHud({sign, words, core, say}) {
     }
 
     return {
-        clear, impact, board, get word() {
+        clear, impact, pickup, board, get word() {
             return word
         }
     }

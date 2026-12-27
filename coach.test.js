@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {start, move, fire, tick, pads} from './rules.js'
-import {init, guarded} from './match.js'
+import {init, guarded, lesson} from './match.js'
 import {coach, escape, feint} from './coach.js'
 
 const plain = s => s.replace(/<[^>]+>/g, '')
@@ -32,9 +32,9 @@ function match(seed, throws = true) {
     return {g, lines}
 }
 
-test('lessons arrive in order: throw, goal, dodge, core, peek', () => {
+test('lessons arrive in order: throw, dodge, core, peek', () => {
     const {lines} = match(4), ids = lines.map(l => l.id)
-    const order = ['throw', 'goal', 'dodge', 'core', 'peek'].map(id => ids.indexOf(id))
+    const order = ['throw', 'dodge', 'core', 'peek'].map(id => ids.indexOf(id))
     assert.ok(order[0] === 0 && order.every((v, i) => v >= 0 && (!i || v > order[i - 1])), ids.join(' '))
 })
 test('every instruction is short and stays long enough to read', () => {
@@ -57,4 +57,88 @@ test('suggested cover is real and a feint leaves the watched lane', () => {
         assert.notEqual(escape(g), i);
         assert.notEqual(pads[feint(g)].lane, g.watch)
     }
+})
+
+/** A visitor who does what the sign says, a moment after it says it. */
+function visitor(seed, wait) {
+    const g = start(), lines = []
+    init(g, seed)
+    g.lesson = true
+    let shot = wait, last, since = 0
+    while (g.t < 10) {
+        const line = coach(g)
+        if (line.id !== last) {
+            lines.push({id: line.id, t: g.t})
+            last = line.id;
+            since = g.t
+        }
+        if (line.pad >= 0 && g.t - since > wait) move(g, line.pad)
+        const b = g.bots.find(b => b.dead <= g.t && !guarded(g, b))
+        if (b && g.t > shot && !g.move) {
+            fire(g, b.x, b.z);
+            shot = g.t + 1.1
+        }
+        g.event = ''
+        tick(g, 1 / 60)
+        assert.ok(!(lesson(g) && g.warning))
+    }
+    return {g, lines}
+}
+
+test('the first ten seconds teach only throw, run and the eye, each until it is done', () => {
+    let eyes = 0
+    for (let seed = 1; seed <= 30; seed++) for (const wait of [.7, 1.2, 1.8]) {
+        const {g, lines} = visitor(seed, wait), ids = [...new Set(lines.map(l => l.id))].filter(id => id !== 'slipped')
+        assert.ok(ids.every(id => ['throw', 'dodge', 'eye'].includes(id)) || g.coach.fled, seed + ' ' + ids.join(' '))
+        assert.deepEqual(ids.slice(0, 2), ['throw', 'dodge'])
+        assert.ok(ids.length <= 4)
+        // The sign only says they lost you when you really left the lane they watch.
+        if (g.coach.slipped) assert.notEqual(pads[g.coach.leftFor].lane, g.coach.eyeLane)
+        if (g.coach.eyed) {
+            eyes++;
+            // The robots have seen at least four throws, most of them from the lane they turn to.
+            assert.ok(g.shots > 3)
+        }
+    }
+    assert.ok(eyes >= 60, eyes + ' of 90 saw the eye')
+})
+test('the eye opens inside the first ten seconds for most visitors who keep throwing', () => {
+    let soon = 0
+    for (let seed = 1; seed <= 30; seed++) if (visitor(seed, 1.2).g.coach.eyed < 9) soon++
+    assert.ok(soon >= 27, soon + ' of 30')
+})
+test('nothing hits a visitor before they have run once', () => {
+    const g = start()
+    init(g, 5)
+    g.lesson = true
+    while (g.t < 10) tick(g, 1 / 60)
+    assert.equal(g.downs, 0)
+})
+test('the sign never says throw while it says they knew', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+        const g = start()
+        init(g, seed)
+        let shot = .5, run = 3, knew = -9, k = 0
+        while (!g.done) {
+            if (g.event === 'THEY SAW IT COMING') knew = g.t
+            const line = coach(g)
+            assert.ok(!(line.id === 'strike' && g.t - knew < 1.3), seed + ' ' + g.t)
+            g.event = ''
+            if (g.t > run) {
+                move(g, [3, 7, 11, 4][k++ % 4]);
+                run = g.t + 3
+            }
+            const b = g.bots.find(b => b.dead <= g.t && !guarded(g, b))
+            if (b && g.t > shot) {
+                fire(g, b.x, b.z);
+                shot = g.t + .9
+            }
+            tick(g, 1 / 60)
+        }
+    }
+})
+test('every hit is explained', () => {
+    const seen = new Set()
+    for (let seed = 1; seed <= 30; seed++) for (const l of match(seed).lines) if (l.id.startsWith('ouch')) seen.add(l.text)
+    assert.ok(seen.size >= 2, [...seen].join())
 })

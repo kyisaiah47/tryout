@@ -58,3 +58,16 @@ Before round 5 the crouch was rebuilt (it read as a ball on the floor), a dodge 
 Still open after round 5: circles carry several meanings, "Ouch!" does not say what hit you, and "They knew!" can overlap with the next instruction.
 
 Still open after round 4: about seven messages in the first 11 seconds is a lot, the eye has no visible effect in the first ten seconds, the gold ring can overlap the pickups, and robots at the back can overlap each other.
+
+### Rounds 6 to 9 (December 27): one lesson at a time
+
+The opening now teaches three things and waits for each: throw, run, then the eye. New AI reviewers each time, stills of the first ten seconds only.
+
+| Round | Clear overall | What the reviewer said | What changed |
+|---|---|---|---|
+| 6 | 6.5 of 10 | Eye opened while the robots were dizzy, the gadget label was huge, the arrow meant two things | Eye waits for awake robots, smaller label, arrow and circle share one colour |
+| 7 | 6 | "Click the robot" with no robot in sight, two names for the circle, robots bunched up | The sign says more robots are coming, one name, fixed posts for the robots |
+| 8 | 6 | The eye never opened, so the idea was invisible | A hit on the captain no longer dazes the team during the lesson |
+| 9 | 7 | Explained the game correctly: they learn your lane, you switch and hit them while they watch the old one | "Throw now!" added when the player has left the watched lane |
+
+Still open after round 9: being told which lane to run to feels scripted, the player can hide the gold circle, teal marks both a target and a place to go, the core is not explained in the first seconds, and "Hit!" can cover a robot. "Throw now!" has not been through a blind round.
