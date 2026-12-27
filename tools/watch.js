@@ -40,7 +40,7 @@ function player(now) {
     if (s.line === 'peek' && t > throwAt) { down(s.pads[s.pad]); peekAt = t; return }
     // A newcomer reads the running hint before the first run.
     if (s.line === 'dodge' && !readAt) readAt = t + 1.1
-    if (s.line === 'eye' && !eyeAt) eyeAt = t + 1.6
+    if (s.line === 'eye' && !eyeAt) eyeAt = t + (window.watchStay || 1.6)
     // It does what the sign says: the lit circle first, then out of the lane with the eye.
     if (s.line === 'dodge' && t > readAt || s.line === 'eye' && t > eyeAt) { if (moveTo(s.target)) return }
     if (s.stage === 0 && t < 10 && !eyeAt) runAt = Math.max(runAt, 10)
