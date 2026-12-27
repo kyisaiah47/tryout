@@ -1,2 +1,72 @@
-export const settings = {throwSpeed: 37, sprint: 14, slide: 0.18, peek: 0.16}
+export const settings = {throwSpeed: 54, sprint: 17, slide: 0.23, peek: 0.12}
 export const clamp = (x, min, max) => Math.max(min, Math.min(max, x))
+export const pads = Array.from({length: 15}, (_, i) => ({
+    x: (i % 3 - 1) * 5,
+    z: 4 - Math.floor(i / 3) * 2.5
+})).filter((_, i) => i !== 13)
+
+export function start() {
+    return {
+        t: 0,
+        x: 0,
+        z: 4,
+        pad: 1,
+        peek: 0,
+        lock: 0,
+        discs: [],
+        bots: [{x: 0, z: -10, next: 3, dead: 0}],
+        hits: 0,
+        shots: 0
+    }
+}
+
+export function move(g, id) {
+    let p = pads[id];
+    if (!p || g.move || id === g.pad) return
+    g.move = {x: g.x, z: g.z, t: g.t, d: Math.hypot(p.x - g.x, p.z - g.z) / settings.sprint + settings.slide, id}
+}
+
+export function fire(g, x, z) {
+    if (g.t < g.lock) return
+    let d = Math.hypot(x - g.x, z - g.z) / settings.throwSpeed
+    g.lock = g.t + .25;
+    g.shots++
+    g.discs.push({x, z, from: g.x, at: g.z, t: g.t, d, steady: g.peek > .8})
+}
+
+export function tick(g, dt) {
+    g.t += dt;
+    let t = g.t, m = g.move
+    if (m) {
+        let p = pads[m.id], f = clamp((t - m.t) / m.d, 0, 1), u = 1 - (1 - f) ** 1.6
+        g.x = m.x + (p.x - m.x) * u;
+        g.z = m.z + (p.z - m.z) * u;
+        g.slide = f > 1 - settings.slide / m.d
+        if (f >= 1) {
+            g.pad = m.id;
+            g.move = null;
+            g.slide = false
+        }
+    }
+    g.peek = clamp(g.peek + (g.hold ? dt : -dt) / settings.peek, 0, 1)
+    for (let b of g.bots) {
+        if (b.dead > t) continue
+        b.x = 5 * Math.sin(t * .49 + Math.max(0, t - 10) * .32)
+        if (t > b.next) {
+            if (g.peek > .3 || g.move && !g.slide || t < g.lock) g.event = 'TAGGED'; else g.event = 'BLOCKED';
+            b.next = t + 2.9
+        }
+    }
+    g.discs = g.discs.filter(a => {
+        if (t < a.t + a.d) return true
+        let b = g.bots.find(b => b.dead <= t && Math.hypot(b.x - a.x, b.z - a.z) < (a.steady ? 1.65 : 1.22))
+        if (b) {
+            b.dead = t + .77;
+            b.next = t + 3;
+            g.hits++;
+            g.event = 'DIRECT HIT';
+            g.burst = {x: b.x, z: b.z, t}
+        } else g.event = 'LEAD THE THROW'
+        return false
+    })
+}
