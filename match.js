@@ -14,7 +14,7 @@ export function init(g, seed = 1, adapt = true) {
         core: 100,
         won: false,
         done: false,
-        bank: 0,
+        reads: [], nextRead: 90, stationary: 0, lastPad: 1, breaks: 0, escapes: 0, traps: 0, trapReady: false,
         hurt: 0,
         expose: 0,
         braced: 0,
@@ -39,21 +39,21 @@ function wave(g) {
             next: g.t + 3 + i * .64,
             dead: g.t + i * (g.stage ? .45 : 2.6),
             evade: 0,
-            hp: g.stage === 2 ? 6 : 1
+            hp: g.stage === 2 ? 4 : 1
         }
     })
 }
 
 export function track(g, id) {
     g.bait = g.t + 1.15;
-    g.visits[id === 13 ? 2 : id % 3]++;
+    g.visits[pads[id].lane]++;
     g.spots[id]++
-    if (!g.gear && id >= 3) g.gear = ['Shield', 'Decoy', 'Bounce'][id % 3]
+    if (!g.gear && id >= 3) g.gear = ['Shield', 'Decoy', 'Bounce'][pads[id].lane]
 }
 
 import {weights} from './weights.js'
 
-const lane = g => g.pad === 13 ? 2 : g.pad % 3
+const lane = g => pads[g.pad].lane
 
 export function learn(g, x, z) {
     const b = g.bots.find(b => b.dead <= g.t && Math.abs(b.z - z) < .01 && Math.abs(b.x - x) < 2)
@@ -61,10 +61,9 @@ export function learn(g, x, z) {
         if (b && g.adapt && lane(g) === g.watch && Math.abs(x - b.x - g.mean) < .42 && g.t > b.evade) {
             b.jump = b.x > 0 ? -1 : 1;
             b.until = g.t + .56;
-            b.evade = g.t + 2.1;
+            b.evade = g.t + 2.65;
             g.event = 'READ YOUR AIM'
         }
-        return
     }
     g.history.push(lane(g));
     g.spots[g.pad]++
@@ -79,11 +78,23 @@ export function guarded(g, b) {
 }
 
 function predict(g) {
-    let h = g.history
+    let h = g.history.slice(-30)
+    if (!h.length && g.reads.length) {
+        g.trapReady = false;
+        g.spots.fill(0);
+        g.nextRead = g.t + 10;
+        return
+    }
     const scores = [0, 1, 2].map(i => weights[0] * h.filter(x => x === i).length / Math.max(1, h.length) + weights[1] * h.slice(-8).filter(x => x === i).length / 8 + weights[2] * +(h.at(-1) === i))
     g.watch = scores.indexOf(Math.max(...scores));
     g.spot = g.spots.indexOf(Math.max(...g.spots));
     g.mean = g.lead / Math.max(g.samples, 1)
+    g.trapReady = h.length >= 3 && h.filter(v => v === g.watch).length >= h.length * .65
+    g.reads.push({time: g.t, lane: g.watch, spot: g.spot, lead: g.mean})
+    g.history = [];
+    g.samples = g.lead = 0;
+    g.spots.fill(0)
+    g.nextRead = g.t + 10
     g.tell = 'They watch ' + ['left', 'middle', 'right'][g.watch] + (g.long > 8 ? ' • Keep peeks short' : ' • Change lanes')
 }
 
@@ -94,11 +105,19 @@ export function hit(g, b, a) {
     }
     if (b.kind === 'Captain') g.clumsy = g.t + 4
     if (b.kind === 'Spotter') g.expose = 0
-    let surprise = g.stage === 2 && lane(g) !== g.watch && g.pad !== g.spot
+    let surprise = g.adapt && g.stage === 2 && lane(g) !== g.watch && g.pad !== g.spot
     if (surprise) g.surprise++
-    g.score += 100 + (g.t - b.dead < 1.08 ? 28 : 0) + (surprise ? 65 : 0) + (a.steady ? 72 : 0) + (g.move ? 32 : 0)
+    let fooled = surprise && g.trapReady && g.adapt
+    if (fooled) {
+        g.traps++;
+        g.trapReady = false;
+        g.score += 150;
+        g.clumsy = g.t + 3
+    }
+    if (lane(g) === 2) g.score += 24
+    g.score += 100 + (g.t - b.dead < 1.08 ? 28 : 0) + (surprise ? 65 : 0) + (a.steady ? 57 : 0) + (g.move ? 32 : 0)
     g.hits++;
-    g.event = surprise ? 'OUTPLAY' : a.steady ? 'PRECISION' : 'DIRECT HIT';
+    g.event = fooled ? 'BAIT +150' : surprise ? 'OUTPLAY' : a.steady ? 'PRECISION' : 'DIRECT HIT';
     g.burst = {x: b.x, z: b.z, t: g.t}
     b.hp--;
     b.dead = g.t + (g.stage === 2 ? (b.hp <= 0 ? Infinity : 1.1) : 1.65)
@@ -130,6 +149,34 @@ export function update(g, dt) {
             g.event = 'LATE ENTRY'
         }
     }
+    if (phase === 2 && t >= g.nextRead) predict(g)
+    // A warning stays tied to a physical barrier, not the pointer.
+    if (g.pad !== g.lastPad) {
+        if (g.warning) {
+            g.escapes++;
+            g.event = 'FLANK EVADED'
+        }
+        g.stationary = 0;
+        g.lastPad = g.pad;
+        g.warning = false
+    }
+    g.stationary += dt
+    const deadline = [7.5, 6, 4.8][lane(g)]
+    g.warning = g.stationary >= deadline - 1.8
+    g.remaining = deadline - g.stationary
+    if (g.stationary >= deadline) {
+        g.breaks++;
+        g.stationary = 0;
+        g.warning = false
+        if (!g.move) {
+            g.downs++;
+            g.hurt = t + 1;
+            g.lock = t + .85;
+            g.hold = false;
+            g.score = Math.max(0, g.score - 120);
+            g.event = 'FLANKED'
+        }
+    }
     if (!phase && !g.claim && g.pad >= 9 && g.hits >= 3) {
         g.claim = true;
         g.score += Math.round((40 - t) * 22);
@@ -157,7 +204,11 @@ export function update(g, dt) {
         let slow = g.clumsy > t,
             watch = phase === 2 && g.adapt && (lane(g) === g.watch || g.pad === g.spot || g.long > 8 && g.braced > .65)
         b.next = t + (slow ? 5 : 3.35) + (b.i * .24) - (watch ? .7 : 0)
-        if (b.kind === 'Spotter') g.expose = t + 1.85
+        if (b.kind === 'Spotter') {
+            g.expose = t + 1.85
+            const ally = g.bots.find(o => o !== b && t >= o.dead && o.next > t + 1.15)
+            if (ally && !slow) ally.next = t + 1.15
+        }
         if (phase === 1) g.core = Math.max(0, g.core - (slow ? 2 : 5))
         let threat = b.kind === 'Rusher' && Math.abs(g.x - b.x) < 3 || watch || g.peek > .3 || g.lock > t || g.expose > t || g.move
         if (g.slide || !threat || g.hurt > t) {
@@ -171,7 +222,7 @@ export function update(g, dt) {
         }
         if (g.gear === 'Decoy' && g.bait > t) {
             g.event = 'BAITED';
-            g.score += 35;
+            g.score += 65;
             continue
         }
         g.hurt = t + 1.1;

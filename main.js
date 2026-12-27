@@ -16,6 +16,7 @@ sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, {left: -21, right: 21, top: 21, bottom: -21});
 sun.shadow.normalBias = .03;
 s.add(sun, new T.HemisphereLight(0xffffff, 0xc0d2e7, 1.85))
+/** @param {T.Object3D} parent */
 const group = (parent = s) => {
     let a = new T.Group();
     parent.add(a);
@@ -53,6 +54,17 @@ for (let i = -10; i <= 10; i++) box(s, i * 4, -6, -25 - 5 * Math.cos(i), 3.6, 14
 for (let i = -3; i <= 3; i++) {
     box(s, i * 3, 1, -14, 2.95, 2, .4, white);
     box(s, i * 3, 1.6, -13.77, 2.9, .15, .1, dark)
+}
+for (let side of [-1, 0, 1]) {
+    let hue = [0x738ba7, 0x79928e, 0xb39875][side + 1]
+    let prev
+    pads.filter(p => p.lane === side + 1).forEach(p => {
+        if (prev) {
+            let rail = box(s, (prev.x + p.x) / 2, .014, (prev.z + p.z) / 2, 1.35, .012, Math.hypot(prev.x - p.x, prev.z - p.z), hue)
+            rail.rotation.y = Math.atan2(prev.x - p.x, prev.z - p.z)
+        }
+        prev = p
+    })
 }
 const covers = pads.map(({x, z}) => {
     let a = group();
@@ -96,6 +108,7 @@ function robot() {
 const bots = Array.from({length: 4}, robot), discs = Array.from({length: 6}, () => ring(s, 0, 0, 0, .34, 0xfff23b)),
     boom = ring(s, 0, 0, 0, 1, 0xffef5c)
 const practice = location.search.includes('practice'), demoMode = location.search.includes('demo')
+if (!practice) $('details').hidden = true
 let g = start()
 if (!practice) init(g, Math.floor(Math.random() * 900) + 1)
 const core = ring(s, 0, .1, -6, 1.2, 0xffc234)
@@ -109,11 +122,19 @@ function aimBeam(m, b) {
     m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), q.sub(p).normalize())
 }
 
+const roundLabel = document.querySelector('strong')
+const statusLabel = document.querySelector('small')
+const hint = document.querySelector('footer')
+const reaction = document.querySelector('#reaction')
+const labels = document.querySelector('#tags')
 let flash = 0
 for (let [key, min, max, step] of [['throwSpeed', 20, 90, 1], ['sprint', 7, 25, 1], ['slide', .08, .42, .01], ['peek', .05, .4, .01]]) {
     let l = document.createElement('label');
     l.innerHTML = key + ' <output>' + settings[key] + '</output><input type=range min=' + min + ' max=' + max + ' step=' + step + ' value=' + settings[key] + '>'
-    l.oninput = e => l.querySelector('output').value = settings[key] = +e.target.value;
+    l.oninput = e => {
+        settings[key] = +e.target.value;
+        l.querySelector('output').value = e.target.value
+    };
     $('details').append(l)
 }
 
@@ -171,7 +192,7 @@ let last = 0
 function draw(ms) {
     let dt = Math.min(.06, (ms - last) / 1000);
     last = ms;
-    if (practice || g.started) tick(g, dt); else tick(g,0)
+    if (practice || g.started) tick(g, dt); else tick(g, 0)
     let t = g.t
     c.position.set(g.x * .24, 9.4, 15 + g.z * .23);
     c.lookAt(g.x * .24, 1, -3 + g.z * .13);
@@ -183,7 +204,7 @@ function draw(ms) {
         l.rotation.x = (i ? 1 : -1) * (g.move ? Math.sin(t * 26) * .85 : .21);
         arms[i].rotation.x = i && g.lock > t ? 1.6 : -l.rotation.x
     })
-    covers.forEach((m, i) => m.material.color.setHex(i === g.pad ? white : teal))
+    covers.forEach((m, i) => m.material.color.setHex(i === g.pad ? g.warning ? red : white : teal))
     let tags = ''
     bots.forEach((a, i) => {
         let b = g.bots[i];
@@ -201,11 +222,15 @@ function draw(ms) {
         let [u, v] = screen(b.x, 2.6, b.z)
         tags += '<i style="left:' + u * 100 + '%;top:' + v * 100 + '%;background:' + (b.next - t < .75 ? '#ffb087' : 'white') + '">' + (b.next - t < .75 ? 'DUCK' : caption) + '</i>'
     })
-    if(!practice&&!g.done){
-        let [x,y]=screen(0,.3,-6)
-        tags+='<i style="left:'+x*100+'%;top:'+y*100+'%;background:#ffe587">'+(g.stage===0&&!g.claim?'CORE '+Math.min(3,g.hits)+'/3':'CORE '+g.core+'%')+'</i>'
+    if (!practice && !g.done) {
+        let [x, y] = screen(0, .3, -6)
+        tags += '<i style="left:' + x * 100 + '%;top:' + y * 100 + '%;background:#ffe587">' + (g.stage === 0 && !g.claim ? 'CORE ' + Math.min(3, g.hits) + '/3' : 'CORE ' + g.core + '%') + '</i>'
     }
-    $('#tags').innerHTML = tags
+    if (g.warning && !g.done) {
+        const [x, y] = screen(g.x, 2.3, g.z)
+        tags += '<i style="left:' + x * 100 + '%;top:' + y * 100 + '%;background:#ff673a;color:white">MOVE • ' + g.remaining.toFixed(1) + '</i>'
+    }
+    labels.innerHTML = tags
     discs.forEach((m, i) => {
         let d = g.discs[i];
         m.visible = !!d;
@@ -223,24 +248,28 @@ function draw(ms) {
         boom.scale.setScalar(.35 + 5 * (t - a.t))
     }
     if (g.event) {
-        $('#reaction').textContent = g.event;
+        reaction.textContent = g.event;
         g.event = '';
         flash = t + .51
     }
-    $('#reaction').style.opacity = clamp((flash - t) * 5, 0, 1)
-    $('strong').textContent = 'OPEN PRACTICE';
-    $('small').textContent = g.slide ? 'SLIDE' : g.move ? 'SPRINT' : g.peek > .8 ? 'STEADY' : 'COVER'
-    $('footer').textContent = !g.shots ? 'Click the robot to throw' : g.pad === 1 && !g.move ? 'Click mint cover to sprint' : 'Hold cover and drag to aim   /   Release to duck'
+    reaction.style.opacity = String(clamp((flash - t) * 5, 0, 1))
+    roundLabel.textContent = 'OPEN PRACTICE';
+    statusLabel.textContent = g.slide ? 'SLIDE' : g.move ? 'SPRINT' : g.peek > .8 ? 'STEADY' : 'COVER'
+    hint.textContent = !g.shots ? 'Click the robot to throw' : g.pad === 1 && !g.move ? 'Click mint cover to sprint' : 'Hold cover and drag to aim   /   Release to duck'
     if (!practice) {
         const stage = ['BREAK IN', 'HOLD THE CORE', 'CLUTCH'][g.stage]
-        $('strong').textContent = stage + '   /   ' + Math.max(0, Math.ceil([40, 90, 135][g.stage] - t)) + 's   •   ' + g.score
-        $('small').textContent = (g.gear || 'Pick a lane') + '   /   ' + (g.peek > .8 ? 'STEADY' : g.slide ? 'SLIDE' : g.expose>t?'REVEALED': 'CORE ' + g.core + '%')
-        let goal = g.stage===2?g.tell:g.stage===1?'Protect the core   /   Hit purple to slow the team':!g.shots ? 'Click robots • Get to the gold ring' : !g.gear ? 'Click mint cover   /   Left shield   •   Middle decoy   •   Right bounce' : !g.claim ? 'Hit 3 robots and click cover beside the gold ring' : 'Hold cover to peek   /   Drag to aim   /   Release to duck'
-        $('footer').textContent = g.done ? (g.won ? 'MATCH WON' : 'TEAM LOST') + '   •   ' + g.hits + ' hits   /   ' + g.surprise + ' surprises   •   Click to restart' : goal
+        roundLabel.textContent = stage + '   /   ' + Math.max(0, Math.ceil([40, 90, 135][g.stage] - t)) + 's   •   ' + g.score
+        statusLabel.textContent = (g.gear || 'Pick a lane') + '   /   ' + (g.peek > .8 ? 'STEADY' : g.slide ? 'SLIDE' : g.expose > t ? 'REVEALED' : 'CORE ' + g.core + '%')
+        let goal = g.stage === 2 ? g.tell : g.stage === 1 ? 'Protect the core   /   Hit purple to slow the team' : !g.shots ? 'Click robots • Get to the gold ring' : !g.gear ? 'Click mint cover   /   Left shield   •   Middle decoy   •   Right bounce' : !g.claim ? 'Hit 3 robots and click cover beside the gold ring' : 'Hold cover to peek   /   Drag to aim   /   Release to duck'
+        if (g.stage === 2) goal = (g.reads.at(-1)?.time > t - 3 ? 'NEW READ   /   ' : '') + g.tell + '   /   Next read ' + Math.ceil(g.nextRead - t) + 's'
+        if (g.stage === 2 && g.nextRead - t < 1.8) goal = 'Reading your last shots • Switch after the countdown ' + Math.ceil(g.nextRead - t)
+        if (g.warning && g.stage !== 2) goal = 'Flank incoming • Click another mint barrier'
+        if (!g.warning && g.gear && g.claim && g.stage === 0 && t % 8 > 4) goal = ['Long lane • Faster throws', 'Inside • Close range', 'Risk lane • +24 per hit'][pads[g.pad].lane]
+        hint.textContent = g.done ? (g.won ? 'MATCH WON' : 'TEAM LOST') + '   •   ' + g.hits + ' hits   /   ' + g.surprise + ' surprises   •   Click to restart' : goal
         core.material.color.setHex(g.core < 30 ? red : 0xffc234)
         if (g.done) {
-            $('#reaction').textContent = g.won ? 'VICTORY' : 'TRY AGAIN';
-            $('#reaction').style.opacity = 1
+            reaction.textContent = g.won ? 'VICTORY' : 'TRY AGAIN';
+            reaction.style.opacity = '1'
         }
     }
     r.render(s, c);
@@ -249,9 +278,9 @@ function draw(ms) {
 
 requestAnimationFrame(draw)
 
-window.readTrial = () => [g.t, g.pad, g.hits, g.shots, g.peek, g.stage, g.core, g.score, g.won, g.tell]
+window.readTrial = () => [g.t, g.pad, g.hits, g.shots, g.peek, g.stage, g.core, g.score, g.won, g.tell, g.reads, g.traps]
 // Deterministic input exercise for recording and regression checks.
-if (location.search.includes('demo')) {
+if (demoMode) {
     let next = .6, n = 0
 
     function demo() {

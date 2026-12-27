@@ -25,3 +25,23 @@ Increasing the movement bonus to 60 put the flanking script first in 26 of 30 ma
 | Switch right in Clutch | 30 | n/a | 8523 |
 
 The complete reversal in the last three trials suggests a very severe counter to predictable play. Test this with less exact aiming and real players before final balancing. WebStorm formatted six JS files on the second pass. This is formatting only. No inspection results or JetBrains AI claims.
+
+## Revised grey match
+
+The first version let one lane switch beat the robots for the whole final phase. Clutch now refreshes its prediction every ten seconds from recent throws using the same offline weights. A quiet interval carries the prediction but expires the bonus. The new warning gives 1.8 seconds to relocate. The left, middle and right deadlines are 7.5, 6 and 4.8 seconds. Reduced Clutch health from six to four and let a Spotter coordinate a follow-up.
+
+Replayed the same 30 development seeds at 60 steps per second. The last four scripts use the same target policy and throw interval, so actual throws can diverge with tags and target availability. Adaptation off disables the lane and aim counters and the surprise rewards. Compare wins, since scores have different bonuses.
+
+| Script | Wins | Top finishes among first three | Mean points |
+|---|---:|---:|---:|
+| Fast entry | 30 | 6 | 12880 |
+| Precision | 27 | 15 | 12665 |
+| Flank | 30 | 9 | 11947 |
+| Left only, adaptation off | 30 | | 3959 |
+| Left only, adaptation on | 17 | | 2827 |
+| Switch once | 20 | | 4047 |
+| Respond to each read | 30 | | 5159 |
+
+The responsive script averaged two baits. It knows the predicted lane immediately. Real players may miss the line or struggle with timing. These simulations cannot establish human comprehension or fun. The training set still represents synthetic choices rather than full match traces.
+
+WebStorm's Arena command-line inspection caught an unused demoMode in main.js and flagged repeated selectors. The selector check assumed jQuery, but our helper wraps querySelector. Cached the HUD elements and reused the mode flag. A repeat inspection cleared both categories. Type warnings remain. See evidence/before.xml. The Node test runner used WebStorm's installed IntelliJ reporter via sh webstorm-tests.sh on macOS. See evidence/reporter.txt. Node's own Inspector set a breakpoint at predict, confirmed a right-lane read and sampled the scripted matches with node diagnose.js. The highest sample counts were in update and tick. This excludes rendering. See evidence/node-inspector.txt. No IDE debugger, profiler, GUI screenshots or Junie use claimed for this pass.

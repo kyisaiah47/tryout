@@ -2,10 +2,13 @@ import {track, learn, hit, update} from './match.js'
 
 export const settings = {throwSpeed: 54, sprint: 17, slide: 0.23, peek: 0.12}
 export const clamp = (x, min, max) => Math.max(min, Math.min(max, x))
-export const pads = Array.from({length: 15}, (_, i) => ({
-    x: (i % 3 - 1) * 5,
-    z: 4 - Math.floor(i / 3) * 2.5
-})).filter((_, i) => i !== 13)
+export const pads = [
+    [-6.5, 4.1], [0, 4], [5.7, 4.3],
+    [-5.8, 2], [-1.2, 1.1], [6.4, 1.35],
+    [-6.5, -.15], [1, -1.5], [4.15, -.6],
+    [-5.8, -2.5], [-.5, -4.6], [6.6, -3.35],
+    [-6.4, -4.95], [3.6, -5.85]
+].map(([x, z], i) => ({x, z, lane: i === 13 ? 2 : i % 3}))
 
 export function start() {
     return {
@@ -30,8 +33,8 @@ export function move(g, id) {
 }
 
 export function fire(g, x, z) {
-    if (g.t < g.lock) return
-    let d = Math.hypot(x - g.x, z - g.z) / settings.throwSpeed
+    if (g.done || g.t < g.lock) return
+    let d = Math.hypot(x - g.x, z - g.z) / (settings.throwSpeed * (pads[g.pad].lane === 0 ? 1.35 : 1))
     g.lock = g.t + .25;
     if (g.bots[0].kind) learn(g, x, z)
     g.shots++
@@ -62,6 +65,7 @@ export function tick(g, dt) {
             b.next = t + 2.9
         }
     }
+    if (g.done) return
     g.discs = g.discs.filter(a => {
         if (t < a.t + a.d) return true
         let b = g.bots.find(b => b.dead <= t && Math.hypot(b.x - a.x, b.z - a.z) < (a.steady ? 1.65 : 1.22))
