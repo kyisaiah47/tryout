@@ -1,86 +1,189 @@
-import {pads,clamp} from './rules.js'
-export function init(g,seed=1,adapt=true){
- Object.assign(g,{seed,adapt,score:0,stage:0,visits:[0,0,0],spots:Array(14).fill(0),long:0,lead:0,downs:0,core:100,won:false,done:false,bank:0,hurt:0,expose:0,braced:0,surprise:0,started:false,history:[],samples:0,guard:0,bait:0})
- wave(g)
+import {pads, clamp} from './rules.js'
+
+export function init(g, seed = 1, adapt = true) {
+    Object.assign(g, {
+        seed,
+        adapt,
+        score: 0,
+        stage: 0,
+        visits: [0, 0, 0],
+        spots: Array(14).fill(0),
+        long: 0,
+        lead: 0,
+        downs: 0,
+        core: 100,
+        won: false,
+        done: false,
+        bank: 0,
+        hurt: 0,
+        expose: 0,
+        braced: 0,
+        surprise: 0,
+        started: false,
+        history: [],
+        samples: 0,
+        guard: 0,
+        bait: 0
+    })
+    wave(g)
 }
-function wave(g){
- g.bots=Array.from({length:g.stage===1?4:3},(_,i)=>{
- let kind=['Rusher','Shield','Spotter','Captain'][(i+g.seed%3+g.stage)%4]
- return {x:0,z:-10,kind,i,next:g.t+3+i*.64,dead:g.t+i*(g.stage?.45:2.6),evade:0,hp:g.stage===2?6:1}
- })
+
+function wave(g) {
+    g.bots = Array.from({length: g.stage === 1 ? 4 : 3}, (_, i) => {
+        let kind = ['Rusher', 'Shield', 'Spotter', 'Captain'][(i + g.seed % 3 + g.stage) % 4]
+        return {
+            x: 0,
+            z: -10,
+            kind,
+            i,
+            next: g.t + 3 + i * .64,
+            dead: g.t + i * (g.stage ? .45 : 2.6),
+            evade: 0,
+            hp: g.stage === 2 ? 6 : 1
+        }
+    })
 }
-export function track(g,id){
- g.bait=g.t+1.15;g.visits[id===13?2:id%3]++;g.spots[id]++
- if(!g.gear&&id>=3)g.gear=['Shield','Decoy','Bounce'][id%3]
+
+export function track(g, id) {
+    g.bait = g.t + 1.15;
+    g.visits[id === 13 ? 2 : id % 3]++;
+    g.spots[id]++
+    if (!g.gear && id >= 3) g.gear = ['Shield', 'Decoy', 'Bounce'][id % 3]
 }
+
 import {weights} from './weights.js'
-const lane=g=>g.pad===13?2:g.pad%3
-export function learn(g,x,z){
- const b=g.bots.find(b=>b.dead<=g.t&&Math.abs(b.z-z)<.01&&Math.abs(b.x-x)<2)
- if(g.stage===2){
- if(b&&g.adapt&&lane(g)===g.watch&&Math.abs(x-b.x-g.mean)<.42&&g.t>b.evade){
- b.jump=b.x>0?-1:1;b.until=g.t+.56;b.evade=g.t+2.1;g.event='READ YOUR AIM'
- }
- return
- }
- g.history.push(lane(g));g.spots[g.pad]++
- if(b){g.lead+=x-b.x;g.samples++}
+
+const lane = g => g.pad === 13 ? 2 : g.pad % 3
+
+export function learn(g, x, z) {
+    const b = g.bots.find(b => b.dead <= g.t && Math.abs(b.z - z) < .01 && Math.abs(b.x - x) < 2)
+    if (g.stage === 2) {
+        if (b && g.adapt && lane(g) === g.watch && Math.abs(x - b.x - g.mean) < .42 && g.t > b.evade) {
+            b.jump = b.x > 0 ? -1 : 1;
+            b.until = g.t + .56;
+            b.evade = g.t + 2.1;
+            g.event = 'READ YOUR AIM'
+        }
+        return
+    }
+    g.history.push(lane(g));
+    g.spots[g.pad]++
+    if (b) {
+        g.lead += x - b.x;
+        g.samples++
+    }
 }
-export function guarded(g,b){
- return g.t>2&&b.kind==='Shield'&&g.gear!=='Bounce'&&Math.abs(g.x-b.x)<3.6&&g.t%4<3
+
+export function guarded(g, b) {
+    return g.t > 2 && b.kind === 'Shield' && g.gear !== 'Bounce' && Math.abs(g.x - b.x) < 3.6 && g.t % 4 < 3
 }
-function predict(g){
- let h=g.history
- const scores=[0,1,2].map(i=>weights[0]*h.filter(x=>x===i).length/Math.max(1,h.length)+weights[1]*h.slice(-8).filter(x=>x===i).length/8+weights[2]*+(h.at(-1)===i))
- g.watch=scores.indexOf(Math.max(...scores));g.spot=g.spots.indexOf(Math.max(...g.spots));g.mean=g.lead/Math.max(g.samples,1)
- g.tell='They watch '+['left','middle','right'][g.watch]+(g.long>8?' • Keep peeks short':' • Change lanes')
+
+function predict(g) {
+    let h = g.history
+    const scores = [0, 1, 2].map(i => weights[0] * h.filter(x => x === i).length / Math.max(1, h.length) + weights[1] * h.slice(-8).filter(x => x === i).length / 8 + weights[2] * +(h.at(-1) === i))
+    g.watch = scores.indexOf(Math.max(...scores));
+    g.spot = g.spots.indexOf(Math.max(...g.spots));
+    g.mean = g.lead / Math.max(g.samples, 1)
+    g.tell = 'They watch ' + ['left', 'middle', 'right'][g.watch] + (g.long > 8 ? ' • Keep peeks short' : ' • Change lanes')
 }
-export function hit(g,b,a){
- if(guarded(g,b)){g.event='FLANK THE SHIELD';return}
- if(b.kind==='Captain')g.clumsy=g.t+4
- if(b.kind==='Spotter')g.expose=0
- let surprise=g.stage===2&&lane(g)!==g.watch&&g.pad!==g.spot
- if(surprise)g.surprise++
- g.score+=100+(surprise?65:0)+(a.steady?72:0)+(g.move?38:0)
- g.hits++;g.event=surprise?'OUTPLAY':a.steady?'PRECISION':'DIRECT HIT';g.burst={x:b.x,z:b.z,t:g.t}
- b.hp--;b.dead=g.t+(g.stage===2?(b.hp<=0?Infinity:1.1):1.65)
- b.next=b.dead+2.7
- if(g.stage!==2)b.hp=1
- if(g.stage===1)g.core=g.core>0?Math.min(100,g.core+2):0
- if(g.stage===2&&g.bots.every(o=>o.hp<=0)){g.won=g.claim&&g.core>0;g.done=true;g.event=g.won?'MATCH WON':'CORE LOST'}
+
+export function hit(g, b, a) {
+    if (guarded(g, b)) {
+        g.event = 'FLANK THE SHIELD';
+        return
+    }
+    if (b.kind === 'Captain') g.clumsy = g.t + 4
+    if (b.kind === 'Spotter') g.expose = 0
+    let surprise = g.stage === 2 && lane(g) !== g.watch && g.pad !== g.spot
+    if (surprise) g.surprise++
+    g.score += 100 + (g.t - b.dead < 1.08 ? 28 : 0) + (surprise ? 65 : 0) + (a.steady ? 72 : 0) + (g.move ? 32 : 0)
+    g.hits++;
+    g.event = surprise ? 'OUTPLAY' : a.steady ? 'PRECISION' : 'DIRECT HIT';
+    g.burst = {x: b.x, z: b.z, t: g.t}
+    b.hp--;
+    b.dead = g.t + (g.stage === 2 ? (b.hp <= 0 ? Infinity : 1.1) : 1.65)
+    b.next = b.dead + 2.7
+    if (g.stage !== 2) b.hp = 1
+    if (g.stage === 1) g.core = g.core > 0 ? Math.min(100, g.core + 2) : 0
+    if (g.stage === 2 && g.bots.every(o => o.hp <= 0)) {
+        g.won = g.claim && g.core > 0;
+        g.done = true;
+        g.event = g.won ? 'MATCH WON' : 'CORE LOST'
+    }
 }
-export function update(g,dt){
- let t=g.t
- if(t>=135){g.done=true;return}
- let phase=t>=90?2:t>=40?1:0
- if(phase!==g.stage){
- g.stage=phase;g.discs=[];wave(g)
- if(phase===2)predict(g)
- if(phase===1&&!g.claim){g.core=40;g.claim=true;g.event='LATE ENTRY'}
- }
- if(!phase&&!g.claim&&g.pad>=9&&g.hits>=3){g.claim=true;g.score+=Math.round((40-t)*12);g.event='CORE ONLINE'}
- if(g.peek>.8){g.long+=dt;g.braced+=dt}else g.braced=0
- for(let b of g.bots){
- if(t<b.dead)continue
- let angle=t*(b.kind==='Spotter'?1.52:.94)+g.seed+b.i*4
- let target=(b.i-1)*5
- if(b.i===3)target=0
- b.x=target+Math.min(1,t*.75)*(phase===0&&b.i===0?3:1.88)*Math.sin(angle)
- b.z=b.i===3?-13:-10
- if(b.kind==='Rusher')b.z+=2.6*clamp(1-(b.next-t)/2,0,1)
- if(b.kind==='Captain')b.z-=1
- if(t<b.until)b.x+=b.jump*1.95*Math.sin((b.until-t)*Math.PI/.56)
- if(t<b.next)continue
- let slow=g.clumsy>t,watch=phase===2&&g.adapt&&(lane(g)===g.watch||g.pad===g.spot||g.long>8&&g.braced>.65)
- b.next=t+(slow?5:3.35)+(b.i*.24)-(watch?.7:0)
- if(b.kind==='Spotter')g.expose=t+1.85
- if(phase===1)g.core=Math.max(0,g.core-(slow?2:5))
- let threat=b.kind==='Rusher'&&Math.abs(g.x-b.x)<3||watch||g.peek>.3||g.lock>t||g.expose>t||g.move
- if(g.slide||!threat||g.hurt>t){g.event='BLOCKED';continue}
- if(g.gear==='Shield'&&g.guard<t){g.guard=t+9;g.event='SAVED';continue}
- if(g.gear==='Decoy'&&g.bait>t){g.event='BAITED';g.score+=35;continue}
- g.hurt=t+1.1;g.lock=t+.74;g.downs++;g.score=Math.max(0,g.score-85);g.event='TAGGED'
- g.pad=pads.reduce((best,p,i)=>Math.hypot(p.x-g.x,p.z-g.z)<Math.hypot(pads[best].x-g.x,pads[best].z-g.z)?i:best,0)
- g.move=null;g.slide=false;g.x=pads[g.pad].x;g.z=pads[g.pad].z;g.hold=false
- }
+
+export function update(g, dt) {
+    let t = g.t
+    if (t >= 135) {
+        g.done = true;
+        return
+    }
+    let phase = t >= 90 ? 2 : t >= 40 ? 1 : 0
+    if (phase !== g.stage) {
+        g.stage = phase;
+        g.discs = [];
+        wave(g)
+        if (phase === 2) predict(g)
+        if (phase === 1 && !g.claim) {
+            g.core = 40;
+            g.claim = true;
+            g.event = 'LATE ENTRY'
+        }
+    }
+    if (!phase && !g.claim && g.pad >= 9 && g.hits >= 3) {
+        g.claim = true;
+        g.score += Math.round((40 - t) * 22);
+        g.event = 'CORE ONLINE'
+    }
+    if (g.peek > .8) {
+        g.long += dt;
+        g.braced += dt
+    } else g.braced = 0
+    for (let b of g.bots) {
+        if (t < b.dead) continue
+        let angle = t * (b.kind === 'Spotter' ? 1.52 : .94) + g.seed + b.i * 4
+        let target = (b.i - 1) * 5
+        if (b.i === 3) target = 0
+        b.x = target + Math.min(1, t * .75) * (phase === 0 && b.i === 0 ? 3 : 1.88) * Math.sin(angle)
+        b.z = b.i === 3 ? -13 : -10
+        if (b.kind === 'Rusher') b.z += 2.6 * clamp(1 - (b.next - t) / 2, 0, 1)
+        if (b.kind === "Captain") b.z -= 1
+        if (phase === 1 && (b.i === 0 || b.i === 2)) {
+            b.x = (b.i - 1) * (7.45 + .8 * Math.sin(angle));
+            b.z = -8.5 + 1.7 * Math.cos(angle)
+        }
+        if (t < b.until) b.x += b.jump * 1.95 * Math.sin((b.until - t) * Math.PI / .56)
+        if (t < b.next) continue
+        let slow = g.clumsy > t,
+            watch = phase === 2 && g.adapt && (lane(g) === g.watch || g.pad === g.spot || g.long > 8 && g.braced > .65)
+        b.next = t + (slow ? 5 : 3.35) + (b.i * .24) - (watch ? .7 : 0)
+        if (b.kind === 'Spotter') g.expose = t + 1.85
+        if (phase === 1) g.core = Math.max(0, g.core - (slow ? 2 : 5))
+        let threat = b.kind === 'Rusher' && Math.abs(g.x - b.x) < 3 || watch || g.peek > .3 || g.lock > t || g.expose > t || g.move
+        if (g.slide || !threat || g.hurt > t) {
+            g.event = 'BLOCKED';
+            continue
+        }
+        if (g.gear === 'Shield' && g.guard < t) {
+            g.guard = t + 9;
+            g.event = 'SAVED';
+            continue
+        }
+        if (g.gear === 'Decoy' && g.bait > t) {
+            g.event = 'BAITED';
+            g.score += 35;
+            continue
+        }
+        g.hurt = t + 1.1;
+        g.lock = t + .74;
+        g.downs++;
+        g.score = Math.max(0, g.score - 85);
+        g.event = 'TAGGED'
+        g.pad = pads.reduce((best, p, i) => Math.hypot(p.x - g.x, p.z - g.z) < Math.hypot(pads[best].x - g.x, pads[best].z - g.z) ? i : best, 0)
+        g.move = null;
+        g.slide = false;
+        g.x = pads[g.pad].x;
+        g.z = pads[g.pad].z;
+        g.hold = false
+    }
 }
