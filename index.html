@@ -10,7 +10,7 @@ strong{position:absolute;left:50%;transform:translateX(-50%) skew(-9deg);backgro
 small{background:#152844;font-size:1.38cqw;text-transform:uppercase;padding:.7cqw 1.12cqw;border-right:.5cqw solid #4df5d5}
 footer{background:#122340;font:900 1.65cqw Arial;letter-spacing:-.03cqw;bottom:2.8%;border-radius:.6cqw;border-bottom:.3cqw solid #42f8ce;padding:.72cqw 1.35cqw}
 i{font:900 1.16cqw Arial;box-shadow:0 .2cqw 0 #14396438;text-transform:uppercase}
-#reaction{top:15%;font:italic 1000 2.35cqw Arial;white-space:nowrap;-webkit-text-stroke:.24cqw #142842;paint-order:stroke fill}
+#reaction{top:77%;left:3%;transform:none;font:italic 1000 2.35cqw Arial;white-space:nowrap;-webkit-text-stroke:.24cqw #142842;paint-order:stroke fill}
 
 [hidden]{display:none!important}button,select{cursor:pointer;border:0;border-radius:.5em;font:800 1.18cqw system-ui;color:white;background:#183052;padding:.74em 1em}button:hover{filter:brightness(1.13)}
 #intro,#card{position:absolute;z-index:3;left:50%;transform:translateX(-50%);text-align:center;cursor:default}
@@ -22,7 +22,9 @@ h1{font:italic 1000 4.8cqw Arial;letter-spacing:-.25cqw;margin:.5cqw 0}
 #card p{margin:1cqw 0}#card label{display:inline}#card small{display:block;background:none;color:#385070;border:0;font-size:1.04cqw;padding:1.2em}
 main:has(#intro:not([hidden])) footer,main:has(#card:not([hidden])) footer,main:has(#card:not([hidden])) #reaction,.wall footer{display:none}
 aside{display:none}.wall main{width:74vw;left:1vw;right:auto}.wall aside{display:block;position:absolute;top:10vh;right:1vw;width:22vw;color:#fff;font-size:1.55vw}aside h2{color:#50f7cf;margin:0}li{list-style:none;border-bottom:1px solid #ffffff40;padding:.35em 0}ol{padding:0}
+main:has(#intro:not([hidden])) #reaction,main:has(#intro:not([hidden])) em,main:has(#intro:not([hidden])) #tags{display:none}
+#startHint{position:absolute;bottom:6cqw;left:50%;transform:translateX(-50%);white-space:nowrap;background:#142a48;color:white;padding:.6em 1em;border-radius:.6em;font-size:1.46cqw}
 </style>
-<main><canvas></canvas><header><b>TRYOUT<em>0000</em></b><strong></strong><small></small></header><div id=tags></div><div id=reaction></div><footer></footer><details><summary>Adjust feel</summary></details><section id="intro" hidden><button id="wall">Scoreboard ↗</button><button id="play">PLAY TRYOUT ▸</button><button id="sound">Sound off</button></section>
+<main><canvas></canvas><header><b>TRYOUT<em>0000</em></b><strong></strong><small></small></header><div id=tags></div><div id=reaction></div><footer></footer><details><summary>Adjust feel</summary></details><section id="intro" hidden><span id="startHint">Click robots to throw • Click mint circles to dodge</span><button id="wall">Scoreboard ↗</button><button id="play">PLAY TRYOUT ▸</button><button id="sound">Sound off</button></section>
 <section hidden id="card"><div id="outcome"></div><h1 id="role"></h1><p id="stats"></p><p id="habit"></p><label>Call sign <select id="nick"></select></label><small>For fun only • This computer resets scores daily</small><button id="again">Play again</button> <button id="home">Next player</button></section></main><aside><h2>Today’s top 10</h2><ol id="ranking"></ol><div id="feed">Exhibition</div></aside>
 <script src=game.js></script></html>

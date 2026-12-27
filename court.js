@@ -85,7 +85,7 @@ export function decor({s, mesh, oval, ring, group, sun}) {
         soft(s, x, .68, -14, 3.18, 1.36, .55, cream)
         soft(s, x, 1.31, -14, 3.17, .13, .65, ink)
     }
-    const board = mesh(s, new T.PlaneGeometry(8, 1), 0xffffff, 0, 1, -13.65, false)
+    const board = mesh(s, new T.PlaneGeometry(6.4, .8), 0xffffff, -7.2, 4.6, -18, false)
     board.material.map = sign
     for (let j of [-1, 1]) {
         for (let i = 0; i < 5; i++) {
