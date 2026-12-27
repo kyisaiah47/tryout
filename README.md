@@ -1,6 +1,6 @@
 # TRYOUT
 
-[MIT license](LICENSE) • Mouse-only disc sport. [Play TRYOUT](https://kyisaiah47.dev/hackathons/tryout/) • [Spectator screen](https://kyisaiah47.dev/hackathons/tryout/?board) • [88-second film](FILMLINK)
+[MIT license](LICENSE) • Mouse-only disc sport. [Play TRYOUT](https://kyisaiah47.dev/hackathons/tryout/) • [Spectator screen](https://kyisaiah47.dev/hackathons/tryout/?board) • [88-second film](https://youtu.be/ksWOh4nLU8I)
 
 ## Run a booth
 
