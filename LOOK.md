@@ -71,3 +71,20 @@ The opening now teaches three things and waits for each: throw, run, then the ey
 | 9 | 7 | Explained the game correctly: they learn your lane, you switch and hit them while they watch the old one | "Throw now!" added when the player has left the watched lane |
 
 Still open after round 9: being told which lane to run to feels scripted, the player can hide the gold circle, teal marks both a target and a place to go, the core is not explained in the first seconds, and "Hit!" can cover a robot. "Throw now!" has not been through a blind round.
+
+### Rounds 10 and 11 (December 27): live play
+
+Three new AI reviewers each time. They got a clip of live play as well as stills, and read the clip as pictures, about four a second. They did not hear the sound and did not play. The player in the clip is a script.
+
+| Round | Clear | Looks | Would play | Robots react to habits |
+|---|---|---|---|---|
+| 10 (23 s clip) | 6, 5, 6 | 8, 7, 8 | 6, 5, 7 | 5, 6, 5 |
+| 11 (26 s clip) | 6, 6, 6.5 | 8, 7, 7.5 | 6, 5, 6.5 | 6, 6, 6 |
+
+* **Before round 10:** the eye got a real effect. Robots draw their aim into the watched lane and fire big red discs. Stay and you lose 100 points, leave and the discs hit nothing. The crouch, the pickups, the robots' spacing and the player's run through cover were fixed too.
+* **Round 10 said:** 8 to 11 messages in 21 seconds, an orange eye nobody explains, hit words over robots' faces.
+* **Changed:** one steady line per lesson, a line for the golden eye, hit words moved into the sky, the sharp throw taught in round two.
+* **Round 11 said:** both outcomes of the red eye are clear to all three. Still 8 or 9 messages in 26 seconds. The gold circle hides behind a barrel, and "Leave it!" is vague.
+* **Changed after round 11:** the barrel lies down while the sign sends you to the gold circle, the circle is a darker gold, and the line is now "Run to another!". These changes have not been through a blind round.
+
+Still open: nothing shows what the golden eye costs you in the first round, the slide pose can look folded in a still, and the idea depends a lot on the words on the sign.
