@@ -9,7 +9,7 @@ Click robots to throw. Aim ahead of a fast target. Click a mint cover marker to 
 * Hold (50 seconds). Keep the core above zero. Switch off the captain to slow attacks, dodge a rusher by sliding, stop spotters before they reveal you and change angles to get past shields.
 * Clutch (45 seconds max). Three opponents have four charges each. Avoid the lane they expect and change your lead. Empty all three before the clock expires with some core power left. Click to play again.
 
-Practice uses ?practice and the scripted input exercise uses ?demo. This build is a silent grey prototype. The demonstration uses exact target coordinates.
+Practice uses ?practice and the scripted input exercise uses ?demo. This silent prototype includes the first rooftop art. The demonstration uses scripted target coordinates. Add ?demo&precision for the second play style.
 
 ## Reproduce
 Run npm test for the controller and match checks, node train.js to refit the local model and node proof.js for scripted matches. See BUILD.md for methodology and limitations.

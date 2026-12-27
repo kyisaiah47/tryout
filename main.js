@@ -1,3 +1,4 @@
+import {decor} from './court.js'
 import {init, guarded} from './match.js'
 import * as T from 'three'
 import {settings, pads, start, move, fire, tick, clamp} from './rules'
@@ -43,80 +44,61 @@ const ring = (p, x, y, z, w, k) => {
     return a
 }
 const dark = 0x203248, white = 0xf5f7fa, teal = 0x04ebd2, red = 0xff472f
-box(s, 0, -.3, -3, 22, .6, 24, 0xabb6c2)
-for (let j = -14; j < 10; j += 2) box(s, 0, .004, j, 22, .008, .025, 0xd7dfe6)
-for (let j = -10; j <= 10; j += 2) box(s, j, .004, -3, .025, .008, 24, 0xd7dfe6)
-for (let j of [-1, 1]) {
-    box(s, j * 10.8, .6, -3, .4, 1.2, 24, white)
-    for (let i = 0; i < 8; i++) box(s, j * 12, 1, -14 + 3 * i, .6, 3, 1, 0x84919f)
-}
-for (let i = -10; i <= 10; i++) box(s, i * 4, -6, -25 - 5 * Math.cos(i), 3.6, 14 + 7 * Math.sin(i * 17), 4, 0xb1bdc7)
-for (let i = -3; i <= 3; i++) {
-    box(s, i * 3, 1, -14, 2.95, 2, .4, white);
-    box(s, i * 3, 1.6, -13.77, 2.9, .15, .1, dark)
-}
-for (let side of [-1, 0, 1]) {
-    let hue = [0x738ba7, 0x79928e, 0xb39875][side + 1]
-    let prev
-    pads.filter(p => p.lane === side + 1).forEach(p => {
-        if (prev) {
-            let rail = box(s, (prev.x + p.x) / 2, .014, (prev.z + p.z) / 2, 1.35, .012, Math.hypot(prev.x - p.x, prev.z - p.z), hue)
-            rail.rotation.y = Math.atan2(prev.x - p.x, prev.z - p.z)
-        }
-        prev = p
-    })
-}
-const covers = pads.map(({x, z, lane}, i) => {
-    const a = group(), h = [1.6, 1.43, 1.27][lane] + .08 * (i % 2)
-    a.position.set(x, 0, z)
-    const color = [0x506886, 0x48736f, 0xb57a4c][lane]
-    if (lane === 0) {
-        box(a, 0, h / 2, -.66, 2.5, h, .57, color)
-        for (let sign of [-1, 1]) box(a, sign * 1.15, h * .52, -.45, .22, h * 1.04, .95, white)
-    } else if (lane === 1) {
-        let pod = mesh(a, new T.CylinderGeometry(1.15, .98, h, 32), color, 0, h / 2, -.82)
-        pod.scale.z = .52
-        mesh(a, new T.CylinderGeometry(1.2, 1.2, .1, 32), white, 0, h, -.82).scale.z = .53
-    } else {
-        for (let j of [-1, 1]) {
-            let panel = box(a, .49 * j, h / 2, -.63, 1.1, h, .38, color)
-            panel.rotation.y = -j * .45
-        }
-    }
-    box(a, 0, h * .74, -.21, 1.45, .15, .07, teal)
-    return ring(a, 0, .04, .33, .67, teal)
-})
+const {soft, barrier} = decor({s, mesh, group, oval, sun, ring})
+const covers = pads.map(barrier)
 let hero = group(), body = group(hero)
-oval(body, 0, 1.28, 0, .38, .56, .27, dark);
-oval(body, 0, 1.99, 0, .31, .33, .31, white);
-oval(body, 0, 1.98, .04, .323, .11, .3, dark)
-box(body, 0, 1.44, .26, .19, .33, .035, teal)
+const coral = 0xff531c
+mesh(body, new T.CylinderGeometry(.42, .315, .76, 28), 0x222a77, 0, 1.22, 0).scale.z = .75
+soft(body, 0, .93, 0, .69, .16, .51, 0x101b3a, .07)
+soft(body, 0, 1.24, .291, .44, .05, .04, coral)
+
+soft(body, 0, 1.49, 0, .88, .48, .52, 0x2549c9, .22)
+oval(body, 0, 1.99, 0, .38, .37, .35, 0xfff3cf)
+oval(body, 0, 1.95, .05, .36, .15, .318, dark)
+soft(body, 0, 2.23, 0, .16, .27, .58, coral)
+soft(body, 0, 1.49, .261, .43, .4, .08, dark)
+for (let j of [-1, 1]) {
+    soft(body, j * .103, 1.51, .314, .063, .244, .035, white).rotation.z = -.21
+    oval(body, j * .34, 1.945, .015, .077, .152, .15, coral)
+}
+oval(body, 0, 1.79, 0, .38, .11, .32, coral)
+const sash = soft(body, -.28, 1.66, .33, .55, .135, .052, coral)
 const legs = [], arms = []
 for (let j of [-1, 1]) {
     let a = group(hero);
-    a.position.set(j * .2, .98, 0);
+    a.position.set(j * .265, .98, 0);
     oval(a, 0, -.23, 0, .15, .31, .15, dark);
     a.knee = group(a);
     a.knee.position.y = -.46;
     oval(a.knee, 0, -.21, 0, .14, .27, .13, dark);
     oval(a.knee, 0, -.42, -.09, .16, .11, .26, white);
+    soft(a.knee, 0, -.48, -.09, .33, .085, .51, coral);
     legs.push(a)
     a = group(body);
     a.position.set(j * .4, 1.55, 0);
     oval(a, 0, -.27, 0, .13, .41, .13, white);
     oval(a, 0, -.66, 0, .13, .14, .14, dark);
+    soft(a, 0, -.46, 0, .29, .16, .29, 0x1755de);
     arms.push(a)
 }
 
 function robot() {
     let a = group()
-    oval(a, 0, 1.47, 0, .84, .76, .63, red);
-    oval(a, 0, 1.54, .36, .7, .4, .4, dark)
+    soft(a, 0, 1.51, 0, 1.71, 1.34, 1.19, red, .51)
+    soft(a, 0, 1.53, .345, 1.65, 1.05, .74, 0xfff8df, .37)
+    soft(a, 0, 1.56, .53, 1.49, .87, .55, 0x101932, .27)
     for (let j of [-1, 1]) {
-        oval(a, j * .24, 1.56, .75, .09, .14, .045, white);
-        oval(a, j * .85, 1.17, 0, .17, .34, .28, white)
+        let eye = soft(a, j * .29, 1.57, .82, .14, .32, .06, teal)
+        eye.material.emissive.setHex(0x00f2c7)
+        eye.rotation.z = j * -.19
+        const wing = soft(a, j * .91, 1.39, 0, .29, .76, .7, white)
+        wing.rotation.z = .32 * j
+        soft(a, j * .98, 1.26, .32, .21, .22, .13, dark)
+        soft(a, j * .56, 2.1, -.12, .14, .45, .26, dark).rotation.z = -.61 * j
     }
-    ring(a, 0, .06, 0, .96, red);
+    oval(a, 0, .86, 0, .52, .2, .5, dark)
+    ring(a, 0, .7, 0, .36, teal)
+    ring(a, 0, .06, 0, .96, red)
     return a
 }
 
@@ -150,6 +132,8 @@ function aimBeam(m, b) {
     m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), q.sub(p).normalize())
 }
 
+const points = document.querySelector('em');
+points.hidden = practice;
 const roundLabel = document.querySelector('strong')
 const statusLabel = document.querySelector('small')
 const hint = document.querySelector('footer')
@@ -231,15 +215,20 @@ function draw(ms) {
     c.lookAt(g.x * .18, .87, -2.2 + g.z * .12)
     c.updateMatrixWorld()
     hero.position.set(g.x, 0, g.z)
+    sash.rotation.z = .2 + .19 * Math.sin(t * 7)
+    sash.rotation.y = .36 + .3 * Math.sin(t * 6)
+    body.rotation.y = .12 * Math.sin(t * 3) + .42 * g.peek
+
     const rise = g.move && !g.slide || g.lock > t && !(g.hurt > t) ? 1 : g.slide ? 0 : g.peek, crouch = 1 - rise
     if (g.peek > .8) g.peeked = true
     body.position.set(.12 * g.peek, -.48 * crouch, .29 * crouch)
     body.rotation.x = -.68 * crouch
     body.rotation.z = g.slide ? .56 : -.09 * g.peek
-    body.position.z += 1.18 * crouch
+    body.position.z += 1.12 * crouch
     body.position.y += .05 * crouch
     legs.forEach((l, i) => {
         let run = g.move && !g.slide ? (i ? 1 : -1) * Math.sin(t * 26) * .78 : 0
+        l.position.z = .53 * crouch;
         l.position.y = .1 + .88 * Math.cos(crouch * 1.13)
         l.rotation.x = 1.13 * crouch + run
         l.knee.rotation.x = -2.26 * crouch
@@ -288,6 +277,9 @@ function draw(ms) {
         }
         a.children[0].material.color.setHex(({Spotter: 0xff8524, Captain: 0x944ae0, Shield: 0x4288ff})[b.kind] || red)
         a.rotation.z = Math.sin(4 * t + i) * .09
+        a.rotation.y = -.24 * Math.sin(t * 1.1 + i)
+        for (const j of [4, 8]) a.children[j].rotation.z = (j === 4 ? -1 : 1) * (.32 + .32 * Math.sin(t * 6 + i))
+        for (const j of [3, 7]) a.children[j].scale.y = b.next - t < .65 ? .39 : 1
         let caption = !practice && guarded(g, b) ? 'FLANK' : b.kind || 'CLICK'
         if (!practice && !g.shots) caption = 'CLICK'
         if (g.stage === 2) caption += ' ' + b.hp
@@ -337,15 +329,16 @@ function draw(ms) {
     hint.textContent = !g.shots ? 'Click the robot to throw' : g.pad === 1 && !g.move ? 'Click mint cover to sprint' : 'Hold cover and drag to aim   /   Release to duck'
     if (!practice) {
         const stage = ['BREAK IN', 'HOLD THE CORE', 'CLUTCH'][g.stage]
-        roundLabel.textContent = stage + '   /   ' + Math.max(0, Math.ceil([40, 90, 135][g.stage] - t)) + 's   •   ' + g.score
-        statusLabel.textContent = (g.gear || 'Choose any lane') + '   /   ' + (g.peek > .8 ? 'STEADY' : g.slide ? 'SLIDE' : g.expose > t ? 'REVEALED' : !g.stage ? (g.claim ? 'ONLINE' : 'BREAK IN') : 'CORE ' + g.core + '%')
-        let goal = 'Protect the core • Hit purple to slow the team'
-        if (!g.stage) goal = !g.shots ? "Click a robot to throw" : !g.gear ? "Click any mint stripe to sprint" : !g.peeked ? "Hold a barrier to peek" : !g.claim ? "Land three hits and reach the gold ring" : "Defend the ring"
+        roundLabel.textContent = stage + '   /   ' + Math.max(0, Math.ceil([40, 90, 135][g.stage] - t)) + 's';
+        points.textContent = String(g.score).padStart(4, '0')
+        statusLabel.textContent = g.expose > t ? 'Revealed' : g.peek > .8 ? 'Steady' : g.slide ? 'Slide' : g.gear || 'Round ' + (g.stage + 1) + ' / 3'
+        let goal = 'Protect the core'
+        if (!g.stage) goal = !g.shots ? "Click robot to throw" : !g.gear ? "Click mint to sprint" : !g.peeked ? "Hold cover to peek" : !g.claim ? "3 hits + reach gold" : "Defend the ring"
         if (g.stage === 2) goal = (g.reads.at(-1)?.time > t - 3 ? 'NEW READ   /   ' : '') + g.tell + '   /   Next read ' + Math.ceil(g.nextRead - t) + 's'
-        if (g.stage === 2 && g.nextRead - t < 1.8) goal = 'Reading your last shots • Switch after the countdown ' + Math.ceil(g.nextRead - t)
+        if (g.stage === 2 && g.nextRead - t < 1.8) goal = 'Switch lanes in ' + Math.ceil(g.nextRead - t)
         if (g.hold) goal = 'Drag to throw • Release to duck'
         if (beam.some(m => m.visible) && !g.stage) goal = g.hold ? 'Release to duck' : 'Stay behind cover'
-        if (g.warning) goal = 'Flank incoming • Click another mint barrier'
+        if (g.warning) goal = 'Move to new cover'
 
         hint.textContent = g.done ? (g.won ? 'MATCH WON' : 'TEAM LOST') + '   •   ' + g.hits + ' hits   /   ' + g.surprise + ' surprises   •   Click to restart' : goal
         core.material.color.setHex(g.core < 30 ? red : 0xffc234)
@@ -360,7 +353,7 @@ function draw(ms) {
     }
     covers.forEach((ring, i) => {
         const p = pads[i], fade = p.z > g.z + .55 && Math.abs(p.x - g.x) < 1.94 && p.z - g.z < 5
-        for (const m of ring.parent.children) if (m !== ring && m.material.transparent !== fade) {
+        for (const m of ring.parent.children) if (m.name !== "ambient" && m !== ring && m.material.transparent !== fade) {
             m.material.transparent = fade;
             m.material.opacity = fade ? .19 : 1;
             m.material.depthWrite = !fade;

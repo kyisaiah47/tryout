@@ -14,3 +14,8 @@ Target a white ceramic court with warm stone seams, mint movement rails and satu
 3. Warm stone terrace, wind fins and cobalt athlete.
 
 Compare silhouette, opponent visibility and motion before choosing. The current grey build is the control.
+
+## Court trial
+Compared three browser palettes at the same camera. Glass blended the mint markers into the left lane. Stone put similar warm lanes side by side. Selected blue, cream and orange with striped pennants. Reduced haze on bots, replaced floating planters, added palms and faded obstructing barriers. The skyline repeats and the player can read as kneeling when ducked.
+
+The private comparison pairs the running stage with [Sketchline](https://kyisaiah47.dev/hackathons/chroma-tests/sketchline/) for morning light and a distinctive athlete, [Dr1v3n Wild](https://js13kgames.com/2024/games/dr1v3n-wild) for perspective and [Triska](https://js13kgames.com/2025/games/triska-the-ninja-cat) for a single unmistakable action. The rooftop still has more competing cues than Triska. No reference assets are bundled.
