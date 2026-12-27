@@ -1,3 +1,4 @@
+import {init,guarded} from './match.js'
 import * as T from 'three'
 import {settings, pads, start, move, fire, tick, clamp} from './rules'
 
@@ -94,7 +95,18 @@ function robot() {
 
 const bots = Array.from({length: 4}, robot), discs = Array.from({length: 6}, () => ring(s, 0, 0, 0, .34, 0xfff23b)),
     boom = ring(s, 0, 0, 0, 1, 0xffef5c)
-const g = start();
+const practice=location.search.includes('practice'),demoMode=location.search.includes('demo')
+let g=start()
+if(!practice)init(g,Math.floor(Math.random()*900)+1)
+const core=ring(s,0,.1,-6,1.2,0xffc234)
+core.visible=!practice
+const beam=bots.map(()=>mesh(s,new T.CylinderGeometry(.035,.035,1,6),red,0,0,0,false))
+function aimBeam(m,b){
+ let p=new T.Vector3(b.x,1.4,b.z),q=new T.Vector3(g.x,.7,g.z)
+ m.position.copy(p).lerp(q,.5);m.scale.y=p.distanceTo(q)
+ m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),q.sub(p).normalize())
+}
+
 let flash = 0
 for (let [key, min, max, step] of [['throwSpeed', 20, 90, 1], ['sprint', 7, 25, 1], ['slide', .08, .42, .01], ['peek', .05, .4, .01]]) {
     let l = document.createElement('label');
@@ -109,6 +121,9 @@ function screen(x, y, z) {
 }
 
 function input(e) {
+ if(g.done){g=start();init(g,Math.floor(Math.random()*900)+1);return}
+ g.started=true
+
     let q = canvas.getBoundingClientRect(), u = (e.clientX - q.left) / q.width, v = (e.clientY - q.top) / q.height
     const dist = (x, y, z) => {
         let [a, b] = screen(x, y, z);
@@ -150,7 +165,7 @@ let last = 0
 function draw(ms) {
     let dt = Math.min(.06, (ms - last) / 1000);
     last = ms;
-    tick(g, dt)
+    if(practice||g.started)tick(g, dt);else g.bots.forEach((b,i)=>b.x=(i-1)*5)
     let t = g.t
     c.position.set(g.x * .24, 9.4, 15 + g.z * .23);
     c.lookAt(g.x * .24, 1, -3 + g.z * .13);
@@ -167,10 +182,18 @@ function draw(ms) {
     bots.forEach((a, i) => {
         let b = g.bots[i];
         a.visible = !!b && b.dead <= t;
+        beam[i].visible=!!b&&a.visible&&b.next-t<.65&&!g.done
+        if(beam[i].visible)aimBeam(beam[i],b)
         if (!a.visible) return
+        a.children[0].material.color.setHex(({Spotter:0xff8524,Captain:0x944ae0,Shield:0x4288ff})[b.kind]||red)
+        a.rotation.z=Math.sin(4*t+i)*.09
+        let caption=!practice&&guarded(g,b)?'FLANK':b.kind||'CLICK'
+        if(!practice&&!g.shots)caption='CLICK'
+        if(g.stage===2)caption+=' '+b.hp
+
         a.position.set(b.x, .1 * Math.sin(t * 5 + i), b.z);
         let [u, v] = screen(b.x, 2.6, b.z)
-        tags += '<i style="left:' + u * 100 + '%;top:' + v * 100 + '%;background:' + (b.next - t < .75 ? '#ffb087' : 'white') + '">' + (b.next - t < .75 ? 'DUCK' : b.kind || 'CLICK') + '</i>'
+        tags += '<i style="left:' + u * 100 + '%;top:' + v * 100 + '%;background:' + (b.next - t < .75 ? '#ffb087' : 'white') + '">' + (b.next - t < .75 ? 'DUCK' : caption) + '</i>'
     })
     $('#tags').innerHTML = tags
     discs.forEach((m, i) => {
@@ -198,28 +221,37 @@ function draw(ms) {
     $('strong').textContent = 'OPEN PRACTICE';
     $('small').textContent = g.slide ? 'SLIDE' : g.move ? 'SPRINT' : g.peek > .8 ? 'STEADY' : 'COVER'
     $('footer').textContent = !g.shots ? 'Click the robot to throw' : g.pad === 1 && !g.move ? 'Click mint cover to sprint' : 'Hold cover and drag to aim   /   Release to duck'
-    r.render(s, c);
+    if(!practice){
+ const stage=['BREAK IN','HOLD THE CORE','CLUTCH'][g.stage]
+ $('strong').textContent=stage+'   /   '+Math.max(0,Math.ceil([40,90,135][g.stage]-t))+'s   •   '+g.score
+ $('small').textContent=(g.gear||'Pick a lane')+'   /   '+(g.peek>.8?'STEADY':g.slide?'SLIDE':'CORE '+g.core+'%')
+ let goal=!g.shots?'Click the robot to throw':!g.gear?'Click cover   /   Left shield   •   Middle decoy   •   Right bounce':g.stage===2?g.tell:g.stage===1?'Protect the gold ring   /   Stop purple first':!g.claim?'Hit 3 robots and sprint to the front row':'Hold cover to peek   /   Drag to aim   /   Release to duck'
+ $('footer').textContent=g.done?(g.won?'MATCH WON':'TEAM LOST')+'   •   '+g.hits+' hits   /   '+g.surprise+' surprises   •   Click to restart':goal
+ core.material.color.setHex(g.core<30?red:g.claim?teal:0xffc234)
+ if(g.done){$('#reaction').textContent=g.won?'VICTORY':'TRY AGAIN';$('#reaction').style.opacity=1}
+ }
+ r.render(s, c);
     requestAnimationFrame(draw)
 }
 
 requestAnimationFrame(draw)
 
-window.readTrial = () => [g.t, g.pad, g.hits, g.shots, g.peek]
+window.readTrial = () => [g.t,g.pad,g.hits,g.shots,g.peek,g.stage,g.core,g.score,g.won,g.tell]
 // Deterministic input exercise for recording and regression checks.
 if (location.search.includes('demo')) {
     let next = .6, n = 0
 
     function demo() {
-        if (g.t >= next) {
+        if(g.done)return;g.started=true;if (g.t >= next) {
             let id = [3, 8, 10, 12, 5, 1, 6, 13][n % 8]
-            let b = g.bots.filter(b => b.dead <= g.t)[0]
+            let b = g.bots.filter(b => b.dead <= g.t&&!guarded(g,b)).sort((a,b)=>a.next-b.next)[0]
             let step = n % 3 === 1, p = step ? pads[id] : b
             if (p) {
                 let [u, v] = screen(p.x, step ? .56 : 1.5, p.z - (step ? .5 : 0)), q = canvas.getBoundingClientRect()
                 input({clientX: q.left + u * q.width, clientY: q.top + v * q.height})
                 if (!step) g.hold = false
                 n++;
-                next = g.t + (step ? 1.36 : 1.03)
+                next = g.t + (step ? 1.04 : .72)
             }
         }
         requestAnimationFrame(demo)
