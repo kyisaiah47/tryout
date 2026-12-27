@@ -187,4 +187,4 @@ The worst moment before covered 62% of a robot. Now none is covered. A robot tha
 
 The aim errors are invented, so this does not predict how often visitors win.
 
-**Checks.** 37 automated checks pass in the terminal. The WebStorm run shown in the evidence folder had 33. A full scripted match ended at 22,495 points as a Playmaker. The 15-minute run above was made on the build before this one and was not repeated.
+**Checks.** 38 automated checks pass in the terminal. The WebStorm run shown in the evidence folder had 33. A full scripted match ended at 22,495 points as a Playmaker. The 15-minute run above was made on the build before this one and was not repeated.

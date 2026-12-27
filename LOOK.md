@@ -89,7 +89,7 @@ Three new AI reviewers each time. They got a clip of live play as well as stills
 
 Still open after round 11: nothing shows what the golden eye costs you in the first round, the slide pose can look folded in a still, and the idea depends a lot on the words on the sign.
 
-### Rounds 12 and 13 (December 27): one eye, one meaning
+### Rounds 12 to 14 (December 27): one eye, one meaning
 
 Three new AI reviewers each time, stills only: 16 seconds of the opening, 14 seconds around the switch to round three, and the end card. They heard nothing and did not play. The player is a script.
 
@@ -97,9 +97,12 @@ Three new AI reviewers each time, stills only: 16 seconds of the opening, 14 sec
 |---|---|---|---|---|
 | 12 | 6, 6, 6 | 8, 8, 8 | 7, 7, 7 | 6, 6, 6 |
 | 13 | 7, 7, 7 | 9, 9, 9 | 7, 8, 8 | 7, 7, 7 |
+| 14 | 7, 7, 7 | 9, 9, 9 | 8, 8, 7 | 8, 7, 7 |
 
 * **Changed after round 12:** the eye is white with a red iris that grows as the robots learn, and gold is kept for rewards. The red lane only shows when they are sure. The sign says "The eye learns where you throw from". Fooled robots hold their fire while the sign says they are dizzy. Labels on the end card are larger.
 * **Round 13 said:** no robots overlap. All three explained staying and leaving correctly. The worst moment for all three was "They knew!" just before "Fooled!", for a player who had already left the red lane.
-* **Changed after round 13:** "They knew!" is only for a player who stays, and "Switch lanes" goes away once they run. Not blind-tested.
+* **Changed after round 13:** "They knew!" is only for a player who stays, and "Switch lanes" goes away once they run.
+* **Round 14 said:** nobody named "They knew!" any more. All three named "They are dizzy", which was still up while a robot aimed again. "Stay off red" was unclear next to the orange lane.
+* **Changed after round 14:** "They are dizzy" comes at once and leaves when the daze ends. The line is now "Avoid the eye's lane". Not blind-tested.
 
-Still open after round 13: about ten messages in 16 seconds, though one at a time. Robots also throw single shots outside the red lane, and nothing explains those. "Then switch!" stays up for seven seconds without saying when. The core is not named in the first 16 seconds. The player can stand in front of a robot.
+Still open after round 14: about ten messages in 16 seconds, though one at a time. Robots also throw single shots outside the red lane, and nothing explains those. "Then switch!" stays up for seven seconds without saying when. The core is not named in the first 16 seconds. The player can stand in front of a robot.

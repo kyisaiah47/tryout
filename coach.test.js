@@ -187,3 +187,16 @@ test('a player leaving the red lane is never told "They knew!" or to switch agai
     g.event = ''
     assert.notEqual(coach(g).id, 'switch')
 })
+
+test('"They are dizzy" comes at once and is gone before a robot aims again', () => {
+    const g = start()
+    init(g, 3)
+    Object.assign(g, {stage: 2, t: 95, claim: 1, watch: 0, pad: pads.findIndex(p => p.lane === 2), move: null, trapReady: true, rewardUntil: 0, warning: null})
+    assert.equal(coach(g).id, 'strike')
+    g.t += .2
+    g.rewardUntil = g.t + 1.5
+    assert.equal(coach(g).id, 'fooled')
+    g.trapReady = false
+    g.t = g.rewardUntil + .01
+    assert.notEqual(coach(g).id, 'fooled')
+})
