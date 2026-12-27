@@ -14,8 +14,8 @@ import * as T from 'three'
 import {settings, pads, start, move, fire, tick, clamp} from './rules'
 
 const $ = x => document.querySelector(x), canvas = $('canvas'), r = new T.WebGLRenderer({canvas, antialias: true, stencil: true}),
-    s = new T.Scene(), c = new T.PerspectiveCamera(48, 16 / 9, .1, 160)
-r.setSize(1600, 900, false);
+    s = new T.Scene(), c = new T.PerspectiveCamera(48, 16 / 9, .1, 160),
+    view = {w: 1600, h: 900}
 r.shadowMap.enabled = true;
 r.shadowMap.type = T.PCFShadowMap
 s.background = new T.Color(0xdef0fa);
@@ -283,9 +283,7 @@ if (channel) channel.onmessage = ({data}) => {
     } else if (live && data.request) channel.postMessage({crowd, replay: best})
 }
 if (board) {
-    // The court moves left to make room for the hanging list.
     s.add(c);
-    c.setViewOffset(1600, 900, 185, 0, 1600, 900);
     channel?.postMessage({request: true})
 }
 if (live) {
@@ -416,10 +414,9 @@ function booth(ms, frameTime) {
     if (ending && ms >= ending || !idle && !g.started && ms - opened > WAIT) reset(true)
 }
 
-function screen(x, y, z) {
-    let v = new T.Vector3(x, y, z).project(c);
-    return [(v.x + 1) * .5, (1 - v.y) * .5]
-}
+/** Turns a projected point into shares of the 1600 by 900 stage, whatever the window shows around it. */
+const onStage = v => [((v.x + 1) * .5 * view.w - (view.w - 1600) / 2) / 1600, ((1 - v.y) * .5 * view.h - (view.h - 900) / 2) / 900]
+const screen = (x, y, z) => onStage(new T.Vector3(x, y, z).project(c))
 
 /** What the pointer is on: the core, a cover circle, or a robot to throw at. */
 function pick(u, v) {
@@ -453,7 +450,7 @@ function pick(u, v) {
 }
 
 const spot = e => {
-    const q = canvas.getBoundingClientRect();
+    const q = canvas.parentElement.getBoundingClientRect();
     return [(e.clientX - q.left) / q.width, (e.clientY - q.top) / q.height]
 }
 
@@ -483,6 +480,21 @@ canvas.onpointermove = e => {
 }
 canvas.onpointerleave = () => hover = null
 let last = 0, slowFrames = 0, reduced = false
+
+/** The stage stays 16:9. A wider or taller window sees more sky and city around it, up to about 21:9. */
+function fit() {
+    const k = Math.min(innerWidth / 1600, innerHeight / 900) || 1, sharp = reduced ? .7 : 1
+    view.w = Math.min(2400, Math.max(1600, Math.round(innerWidth / k)))
+    view.h = Math.min(1400, Math.max(900, Math.round(innerHeight / k)))
+    const left = (view.w - 1600) / 2, top = (view.h - 900) / 2
+    r.setSize(Math.round(view.w * sharp), Math.round(view.h * sharp), false)
+    Object.assign(canvas.style, {width: view.w / 16 + '%', height: view.h / 9 + '%', left: -left / 16 + '%', top: -top / 9 + '%'})
+    // On the second screen the court moves left to make room for the hanging list.
+    c.setViewOffset(1600, 900, (board ? 185 : 0) - left, -top, view.w, view.h)
+}
+
+fit()
+window.addEventListener('resize', fit)
 
 /** Paints the scoreboard and moves the marks that point at the thing it names. */
 function guide(t, dt) {
@@ -570,7 +582,7 @@ function draw(ms) {
         slowFrames = dt > .045 ? slowFrames + 1 : Math.max(0, slowFrames - 1)
         if (slowFrames >= 10) {
             reduced = true;
-            r.setSize(1120, 630, false);
+            fit();
             sun.shadow.mapSize.set(1024, 1024);
             sun.shadow.map?.dispose();
             sun.shadow.map = null
@@ -793,7 +805,7 @@ window.readShapes = () => bots.map((a, i) => {
         const p = m.geometry.attributes.position
         for (let k = 0; k < p.count; k += Math.ceil(p.count / 40)) {
             v.fromBufferAttribute(p, k).applyMatrix4(m.matrixWorld).project(c)
-            const x = (v.x + 1) / 2, y = (1 - v.y) / 2
+            const [x, y] = onStage(v)
             out[0] = Math.min(out[0], x); out[1] = Math.max(out[1], x)
             out[2] = Math.min(out[2], y); out[3] = Math.max(out[3], y)
         }

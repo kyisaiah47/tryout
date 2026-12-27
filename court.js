@@ -94,8 +94,8 @@ export function decor({s, mesh, ring, group, sun}) {
     }
 
     for (let layer = 0; layer < 3; layer++) {
-        for (let i = -10; i <= 10; i++) {
-            const n = i + 10 + layer * 23, x = i * 4.9 + layer * 1.6
+        for (let i = -20; i <= 20; i++) {
+            const n = i + 10 + layer * 23 + (i < -10 ? 92 : 0), x = i * 4.9 + layer * 1.6
             const z = -24 - layer * 13 + 1.6 * Math.sin(n * 13)
             const h = 1.4 + layer * 1.4 + 1.53 * Math.cos(n * 4.1)
             const w = 3.1 + 1.48 * Math.abs(Math.cos(n)), turn = .23

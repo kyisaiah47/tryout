@@ -2,7 +2,7 @@
 const canvas = document.querySelector('canvas'), log = window.watchLog || (() => {})
 const hand = {down: false, x: 0, y: 0}
 function send(type, [u, v], buttons) {
-    const r = canvas.getBoundingClientRect()
+    const r = canvas.parentElement.getBoundingClientRect()
     Object.assign(hand, {x: r.x + u * r.width, y: r.y + v * r.height})
     const e = new PointerEvent(type, {bubbles: true, pointerId: 1, clientX: hand.x, clientY: hand.y, buttons})
     try { canvas.dispatchEvent(e) } catch {}
