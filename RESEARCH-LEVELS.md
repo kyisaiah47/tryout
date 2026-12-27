@@ -91,3 +91,24 @@ Not finished: ignoring the trick loses almost every match, which is too hard. Th
 10. https://media-hp.technikum-wien.at/media/20260616094142/sidahmed_adaptive_enemy_behavior_poster.pdf
 11. https://publikationen.bibliothek.kit.edu/1000171104/152952099
 12. https://arxiv.org/pdf/2512.11902
+
+## The entrance
+
+| Scene | Length | Skip | Why |
+|---|---|---|---|
+| Welcome: the sign lights up, the player lands on the roof | 2.0 s, Play works at once | Play | The contest asks for "a complete, coherent product experience" (a) |
+| First match: camera swoops down, robots drop in, "Level 1" | 2.6 s | any click or key | "Capture the excitement of esports" (b); players get it within seconds (c) |
+| Level-up: one disc hits, the second at the same beat is batted away | 2.4 s | any click or key | Shows the trick instead of telling it (6, c) |
+| "Again" on the same level | none | | Keeps the queue moving (b) |
+
+The skipping click never throws. A second click within 0.25 s of Play counts as a double click and does nothing. Timer, score and learning wait until the scene ends. With reduced motion the camera stays still and the picture fades in (0.5, 1 and 1.5 s). Everything is skippable because of (d), an opinion piece. Effects stay small because of (e), of which we read only the abstract.
+
+A turn is at most 2.6 s + 2 min 15 s + 12 s for the card: about 2 min 30 s, plus the time a player waits before the first throw.
+
+`node tools/entrance.mjs OUT` checks skip, replay and reset. `SPEED=1` measures frame times, `SHOTS=1` takes pictures.
+
+a. https://cloud9.devpost.com/rules
+b. https://cloud9.devpost.com/details/submission-specifics
+c. https://www.gamedeveloper.com/business/how-to-make-people-play-your-game-during-a-convention
+d. https://www.gamedeveloper.com/design/splash-screens-are-wrong
+e. https://spiral.imperial.ac.uk/entities/publication/253c32f5-d124-4a23-88b5-9aaaf114608d

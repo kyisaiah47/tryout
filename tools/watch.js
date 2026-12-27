@@ -17,6 +17,8 @@ function player(now) {
     requestAnimationFrame(player)
     const s = readScene(), t = s.t
     if (s.idle || document.hidden) return
+    // It watches the short scenes, as a visitor may.
+    if (s.scene) return void (firstAt = 0)
     if (s.done) {
         if (!over) { over = true; games++; up(); log({game: games, trial: readTrial()}) }
         if (!window.watchOnce && !document.getElementById('card').hidden) document.getElementById('again').click()

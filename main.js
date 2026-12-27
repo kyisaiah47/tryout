@@ -5,6 +5,8 @@ import {makeCore} from './core3d.js'
 import {decor} from './court.js'
 import {makeHud} from './hud.js'
 import {paddles} from './beat.js'
+import {makeEntrance, sceneFor} from './entrance.js'
+import {camera, heroDrop, robotDrop, trick} from './entrance-poses.js'
 import {init, guarded, VOLLEY, habit as noticed} from './match.js'
 import {kit} from './kit.js'
 import {makeProps} from './props.js'
@@ -114,6 +116,9 @@ if (core) {
     core.root.position.y = BALL - 4.6 * 1.25
 }
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+const entrance = makeEntrance(calm)
+// The court stands still during a scene, but breathing and hovering go on.
+let drift = 0
 const beam = bots.map(() => mesh(s, new T.CylinderGeometry(.035, .035, 1, 6), red, 0, 0, 0, false))
 
 const sparks = Array.from({length: 18}, (_, i) => mesh(s, new T.OctahedronGeometry(.15), i % 2 ? 0xffcb26 : 0xffffff, 0, 0, 0, false))
@@ -213,6 +218,21 @@ Object.assign(shaft.material, {transparent: true, depthWrite: false, side: T.Dou
 }
 const CAMERA = {y: 7.4, z: 14.4, look: 2.7}
 let landed = null, ended = 0
+const aim = new T.Vector3(), rest = new T.Vector3()
+// From high up the end of the street shows as a hard line against the sky. Only then, haze softens it.
+const haze = mesh(s, new T.PlaneGeometry(400, 46), 0xd2e5ee, 0, 11, -119.5, false)
+{
+    const el = document.createElement('canvas')
+    el.width = 4
+    el.height = 128
+    const x = el.getContext('2d'), fade = x.createLinearGradient(0, 0, 0, 128)
+    for (const [at, a] of [[0, 0], [.3, .12], [.6, .5], [.85, 1], [1, 1]]) fade.addColorStop(at, `rgba(255,255,255,${a})`)
+    x.fillStyle = fade
+    x.fillRect(0, 0, 4, 128)
+    Object.assign(haze.material, {map: new T.CanvasTexture(el), transparent: true, depthWrite: false, fog: false})
+    haze.renderOrder = -1
+    haze.visible = false
+}
 /** Is this cover on the line the player is running along? Its solid part stands .7 behind its circle. */
 function crossed(p, i) {
     if (!g.move) return false
@@ -261,14 +281,17 @@ function publish() {
     channel?.postMessage({crowd})
 }
 
-function reset(attract) {
+function reset(attract, next = {}) {
     if (attract) {
         level = first;
         visit = {gaps: []}
     }
     g = start();
     // The start screen plays by itself. It must not leave habits behind for the visitor.
-    init(g, 1 + Math.floor(Math.random() * 900), true, attract ? {} : {level, memory: visit});
+    let seed = 1 + Math.floor(Math.random() * 900)
+    // The robot that shows a new trick must be easy to read. The one with the big shield hides half its face.
+    if (next.levelUp && seed % 3 === 1) seed++
+    init(g, seed, true, attract ? {} : {level, memory: visit});
     // Put the first robot in its real place, clear of the core, before the court freezes.
     tick(g, .001);
     idle = attract;
@@ -289,6 +312,9 @@ function reset(attract) {
     $id('who').textContent = names[0];
     ended = 0;
     landed = null
+    drift = 0
+    // Replaces whatever scene was still running.
+    entrance.begin(sceneFor({attract, ...next}))
 }
 
 if (channel) channel.onmessage = ({data}) => {
@@ -313,8 +339,9 @@ if (board) {
     channel?.postMessage({request: true})
 }
 if (live) {
+    entrance.begin('welcome')
     $id('intro').hidden = false
-    $id('play').onclick = () => reset(false)
+    $id('play').onclick = () => reset(false, {levelUp: level > 1})
     $id('wall').onclick = () => window.open('?board', 'tryoutRanking', 'popup,width=1200,height=740')
     const hush = on => {
         $id('sound').classList.toggle('live', on);
@@ -342,8 +369,9 @@ if (live) {
     $id('again').onclick = () => {
         if (performance.now() <= settled) return
         // A win opens the next level. After a loss the same level starts again.
-        if (g.won && level < LEVELS) level++
-        reset(false)
+        const levelUp = g.won && level < LEVELS
+        if (levelUp) level++
+        reset(false, {levelUp, replay: true})
     }
     $id('home').onclick = () => performance.now() > settled && reset(true)
 }
@@ -445,7 +473,7 @@ function booth(ms, frameTime) {
         if (ctx?.state === 'running') tone(ctx, 330, g.won ? 1320 : 165, .48)
     }
     if (ending) $id('ring').style.setProperty('--left', clamp((ending - ms) / STAY, 0, 1).toFixed(3))
-    if (ending && ms >= ending || !idle && !g.started && ms - opened > WAIT) reset(true)
+    if (ending && ms >= ending || !idle && !g.started && !entrance.holds && ms - opened > WAIT) reset(true)
 }
 
 /** Turns a projected point into shares of the 1600 by 900 stage, whatever the window shows around it. */
@@ -502,6 +530,16 @@ function input(e) {
     }
 }
 
+// During a scene a click or key only skips it. It is caught before the court can see it, so it never throws.
+const skip = e => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || !entrance.press()) return
+    e.preventDefault();
+    e.stopPropagation()
+    opened = performance.now()
+}
+window.addEventListener('pointerdown', skip, true)
+window.addEventListener('keydown', skip, true)
+
 canvas.onpointerdown = e => {
     canvas.setPointerCapture(e.pointerId);
     input(e)
@@ -532,7 +570,7 @@ window.addEventListener('resize', fit)
 
 /** Paints the scoreboard and moves the marks that point at the thing it names. */
 function guide(t, dt) {
-    const show = !idle && !g.done
+    const show = !idle && !g.done && !entrance.holds
     document.body.classList.toggle('start', idle)
     const line = board ? watching(g) : show ? coach(g) : {}
     for (const d of g.discs) landed = {x: d.x, z: d.z}
@@ -541,9 +579,14 @@ function guide(t, dt) {
         hud.board(g, line)
         // A blocked throw is only news while cover is still new.
         if (g.event && !board && (g.event !== 'BLOCKED' || g.stage === 0)) hud.impact(g, landed)
-    } else if (g.done) sign.paint({name: true})
-    else sign.paint({title: true, text: 'The robots learn your habits. <b>Can you fool them?</b>'})
-    sign.update(t, !show && !board ? 'title' : line.urgent ? 'urgent' : line.win ? 'win' : '')
+    } else if (entrance.kind === 'first') {
+        // The robots land first. Then the board says which level this is.
+        sign.paint(calm || entrance.age > 1.6 ? {name: 'LEVEL ' + level} : {name: 'TRYOUT'})
+    } else if (entrance.kind === 'level') sign.paint({title: 'LEVEL ' + level, text: 'New trick: <b>They learn your beat</b>'})
+    else if (g.done) sign.paint({name: 'TRYOUT'})
+    else sign.paint({title: 'TRYOUT', text: 'The robots learn your habits. <b>Can you fool them?</b>'})
+    sign.light(entrance.kind === 'welcome' && !calm ? entrance.age / .8 : 1)
+    sign.update(t + drift, !show && !board ? 'title' : line.urgent ? 'urgent' : line.win ? 'win' : '')
     g.event = ''
     words.update(t, c, calm)
     if (g.done) words.clear()
@@ -621,7 +664,7 @@ function guide(t, dt) {
         fooled: left > 0 && left <= 1.5 ? 1 - left / 1.5 : 0,
         bots: g.bots.map(b => ({x: b.x, z: b.z, up: !watchingVolley && b.dead <= t && !g.done}))
     })
-    core.update(t, dt, {
+    core.update(t + drift, dt, {
         state: g.stage && g.core <= 0 ? 'lost' : g.claim ? 'held' : g.hits >= 3 ? 'open' : 'locked',
         power: g.core,
         hits: Math.min(3, g.hits),
@@ -643,10 +686,17 @@ function draw(ms) {
         }
     }
     last = ms;
-    if (!board && ms >= (g.freeze || 0) && (practice || g.started || idle)) {
+    if (!board && ms >= (g.freeze || 0) && !entrance.holds && (practice || g.started || idle)) {
         for (let left = dt; left > 0; left -= 1 / 60) tick(g, Math.min(1 / 60, left))
     }
+    if (entrance.holds) {
+        // A slow first frame, while the page loads, must not eat the scene.
+        const part = Math.min(dt, .05)
+        drift += part
+        if (entrance.step(part)) opened = ms
+    }
     booth(ms, dt)
+    const scene = entrance.kind, moment = entrance.age, act = scene === 'level' ? calm ? {throwAge: 99, paddle: 1, bat: 0, flash: 0} : trick('beat', moment) : null
     let t = g.t, impact = g.burst, age = impact ? t - impact.t : 99
     if (impact && g.lastImpact !== impact) {
         g.lastImpact = impact;
@@ -659,17 +709,29 @@ function draw(ms) {
     const mix = (a, b) => a + (b - a) * ended, side = g.x - 2.25
     c.position.set(mix(g.x * .18, side), mix(CAMERA.y + kick * .5, 4.3), mix(CAMERA.z + .7 + kick, g.z + 9))
     c.lookAt(mix(g.x * .18, side), mix(CAMERA.look, 2.95), mix(-1.7, g.z))
+    const shot = scene && !calm ? camera(scene, moment) : null
+    haze.visible = scene === 'first' && !calm
+    haze.material.opacity = shot ? Math.min(1, shot.k * 2) : 0
+    if (shot?.k) {
+        c.position.lerp(aim.set(shot.x, shot.y, shot.z), shot.k)
+        c.lookAt(aim.set(shot.lx, shot.ly, shot.lz).lerp(rest.set(g.x * .18, CAMERA.look, -1.7), 1 - shot.k))
+    }
+    // With reduced motion the camera stays where it is and the picture fades in.
+    canvas.style.opacity = calm && scene ? Math.min(1, moment / .45).toFixed(2) : ''
     c.updateMatrixWorld()
     hero.root.position.set(g.x, 0, g.z)
     if (t < thrownAt) thrownAt = -9
     for (const d of g.discs) thrownAt = Math.max(thrownAt, d.t)
     const to = g.move && pads[g.move.id]
     hero.pose({
-        t, dt, pack: g.gear === 'Shield' || g.gear === 'Bounce', peek: g.peek, moving: !!g.move, sliding: !!g.slide,
+        t: t + drift, dt, pack: g.gear === 'Shield' || g.gear === 'Bounce', peek: g.peek, moving: !!g.move, sliding: !!g.slide,
         dx: to ? to.x - g.move.x : 0, dz: to ? to.z - g.move.z : -1,
-        throwAge: g.done ? 99 : t - thrownAt, hurtAge: g.hitAt && t >= g.hitAt ? t - g.hitAt : 99,
+        throwAge: act ? act.throwAge : g.done ? 99 : t - thrownAt, hurtAge: g.hitAt && t >= g.hitAt ? t - g.hitAt : 99,
         won: !!g.done && !!g.won, lost: !!g.done && !g.won
     })
+    const fall = scene === 'welcome' && !calm ? heroDrop(scene, moment) : null, wide = fall ? 1 / Math.sqrt(fall.squash) : 1
+    hero.root.position.y = fall ? fall.y : 0
+    hero.root.scale.set(wide, fall ? fall.squash : 1, wide)
     sparks.forEach((m, i) => {
         m.visible = age < .46
         if (m.visible) {
@@ -703,7 +765,8 @@ function draw(ms) {
     bots.forEach((a, i) => {
         const b = g.bots[i], shot = volleyPose?.shots[i]
         const aiming = !!shot?.active, recoil = aiming ? volleyPose.recoil : 0
-        a.visible = !!b && b.dead <= t;
+        const drop = scene === 'first' && !calm && b ? robotDrop(scene, i, moment, b.dead <= t) : null
+        a.visible = !!b && (drop ? drop.show : b.dead <= t);
         beam[i].visible = !aiming && !!b && a.visible && b.next - t < .65 && !g.done
         if (beam[i].visible) aimBeam(beam[i], b)
         incoming[i].visible = beam[i].visible
@@ -711,12 +774,13 @@ function draw(ms) {
             let f = clamp((b.next - t) / .65, 0, 1);
             incoming[i].position.set(g.x + (b.x - g.x) * f, 1 + f + .72 * Math.sin(f * Math.PI), g.z + (b.z - g.z) * f)
         }
-        a.scale.setScalar(1.2)
+        const slim = drop ? 1.2 / Math.sqrt(drop.squash) : 1.2
+        a.scale.set(slim, drop ? 1.2 * drop.squash : 1.2, slim)
         a.rotation.set(0, 0, 0)
         if (b) a.children[0].material.color.setHex(shellColors[b.kind] || red)
         if (!a.visible) {
             const f = (t - b?.impact) / .47
-            if (!(f >= 0 && f < 1) || g.done) return
+            if (!(f >= 0 && f < 1) || g.done || drop) return
             tumbling(i, true)
             a.visible = true
             knocked.t = b.impact
@@ -736,10 +800,16 @@ function draw(ms) {
         }
         tumbling(i, false)
         const yaw = aiming ? shot.yaw : 0
-        a.rotation.z = aiming ? 0 : Math.sin(4 * t + i) * .09
+        a.rotation.z = aiming ? 0 : Math.sin(4 * (t + drift) + i) * .09
         a.rotation.y = yaw
-        a.position.set((aiming ? shot.x : b.x) - .55 * recoil * Math.sin(yaw), aiming ? (b.kind === 'Rusher' ? .45 : .04) : (g.stage === 2 ? .52 : .22) + .1 * Math.sin(t * 5 + i),
+        a.position.set((aiming ? shot.x : b.x) - .55 * recoil * Math.sin(yaw), aiming ? (b.kind === 'Rusher' ? .45 : .04) : (g.stage === 2 ? .52 : .22) + .1 * Math.sin((t + drift) * 5 + i),
             b.z - .55 * recoil * Math.cos(yaw))
+        if (drop) {
+            // The ones that only say hello land in the lanes the first robot leaves free.
+            if (b.dead > t) a.position.x = [-6.6, 0, 6.6].filter(x => Math.abs(x - g.bots[0].x) > 3)[i - 1] ?? 6.6
+            a.position.y += drop.y
+        }
+        if (act && !i) a.rotation.x = -.35 * act.flash
         const attack = !g.done && attacking(g, b)
         const hop = b.batted ? (t - b.batted) / .55 : 1
         dressed[i].show(b.kind, {
@@ -747,7 +817,7 @@ function draw(ms) {
             hp: g.stage === 2 ? b.hp : 9,
             // Their eyes sit on the lane they expect, and turn to the player only to throw.
             gaze: aiming ? 0 : attack ? Math.atan2(g.x - b.x, g.z - b.z) : Math.atan2((seen.lane - 1) * 6.6 * seen.sure + g.x * (1 - seen.sure) - b.x, 1 - b.z),
-            focus: g.done ? 0 : seen.sure, paddle: practice || g.done ? 0 : paddles(g, i).up, bat: hop >= 0 && hop < 1 ? 1 - hop : 0,
+            focus: g.done ? 0 : seen.sure, paddle: act ? i ? 0 : act.paddle : practice || g.done ? 0 : paddles(g, i).up, bat: act ? act.bat : hop >= 0 && hop < 1 ? 1 - hop : 0,
             // Dizzy or throwing, never both at once.
             dizzy: g.done && g.won ? 1 : attack || g.volley && !g.volley.done ? 0 : clamp(((g.clumsy || 0) - t - 2.2) / .4, 0, 1)
         })
@@ -756,7 +826,7 @@ function draw(ms) {
     if (['TAGGED', 'FLANKED'].includes(g.event) && ctx?.state === 'running' && !idle) tone(ctx, 180, 70, .21)
     if (!practice) guide(t, dt)
     else {
-        sign.paint({title: true, text: 'Practice court. <b>Throw at anything</b>', turn: fontsReady})
+        sign.paint({title: 'TRYOUT', text: 'Practice court. <b>Throw at anything</b>', turn: fontsReady})
         watch.update(t, dt, {lane: 1, sure: 0, bots: []})
     }
     discs.forEach((m, i) => {
@@ -769,12 +839,22 @@ function draw(ms) {
             m.rotation.z = t * 12
         }
     })
+    if (act?.disc) {
+        const b = g.bots[0], m = discs[0]
+        m.visible = true
+        m.position.set(g.x + (b.x - g.x) * act.dx, 1.83 + act.dy, g.z + (b.z - g.z) * act.dz)
+        m.rotation.set(1.12, 0, (t + drift) * 12)
+    }
     let a = g.burst;
     boom.visible = !!a && t - a.t < .34;
     if (boom.visible) {
         boom.position.set(a.x, 1.45, a.z);
         boom.rotation.x = 0;
         boom.scale.setScalar(.35 + 5 * (t - a.t))
+    } else if (act?.flash) {
+        boom.visible = true
+        boom.position.set(g.bots[0].x, 1.45, g.bots[0].z + .6)
+        boom.scale.setScalar(2.05 - 1.6 * act.flash)
     }
     // Hold foreground cover down until the old position is clear again.
     const decoy = g.decoy, showCardboard = decoy && t >= decoy.t && t < decoy.until
@@ -842,6 +922,8 @@ window.readScene = () => ({
     done: !!g.done,
     started: !!g.started,
     level: g.level,
+    scene: entrance.kind,
+    sceneAge: entrance.age,
     paddles: paddles(g),
     beats: g.beats || 0,
     offbeat: g.offbeat || 0,

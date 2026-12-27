@@ -75,7 +75,7 @@ export function makeSign({T, group, mesh, soft}) {
         bulbs.setColorAt(i, new T.Color(0xfff0b8))
     })
     root.add(bulbs)
-    const warm = new T.Color(0xffd36b), dim = new T.Color(0x9b6a35), hot = new T.Color(0xffffff)
+    const warm = new T.Color(0xffd36b), dim = new T.Color(0x9b6a35), hot = new T.Color(0xffffff), unlit = new T.Color(0x3a4656)
 
     const font = size => `400 ${size}px Lilita, Court, sans-serif`
     /** Largest size that fits the width. */
@@ -187,8 +187,8 @@ export function makeSign({T, group, mesh, soft}) {
         // On the start and end boards the name is painted large, so the small one steps aside.
         plate.visible = name.visible = !s.title && !s.name
         if (s.name) {
-            fit('TRYOUT', 330, 1500);
-            write('TRYOUT', W / 2, 292, RED)
+            fit(s.name, 330, 1500);
+            write(s.name, W / 2, 292, RED)
             // A throwing disc on each side of the name.
             for (const x of [330, W - 330]) for (const [r, color] of [[118, NAVY], [102, GOLD], [66, '#ffe07a']]) {
                 c.beginPath();
@@ -197,8 +197,8 @@ export function makeSign({T, group, mesh, soft}) {
                 c.fill()
             }
         } else if (s.title) {
-            fit('TRYOUT', 285, 900);
-            write('TRYOUT', 90, 275, RED, 'left')
+            fit(s.title, 285, 900);
+            write(s.title, 90, 275, RED, 'left')
             const [a, b] = lines(s.text)
             fit(a.text, 104, 1240);
             write(a.text, 1050, 150, ink, 'left')
@@ -257,16 +257,25 @@ export function makeSign({T, group, mesh, soft}) {
         crownPaint()
     }
 
+    /** 0 is dark, 1 is lit. The bulbs come on from the middle outwards, and the board with them. */
+    let lit = 1
+    function light(f) {
+        f = Math.max(0, Math.min(1, f))
+        if (f === lit && f === 1) return
+        lit = f
+        face.material.color.setScalar(.3 + .7 * f)
+    }
+
     function update(t, mood) {
         const chase = mood === 'win' || mood === 'title', alarm = mood === 'urgent'
         for (let i = 0; i < spots.length; i++) {
             const on = alarm ? Math.sin(t * 16) > 0 : chase ? (i + Math.floor(t * 7)) % 3 === 0 : true
-            bulbs.setColorAt(i, on ? chase || alarm ? hot : warm : dim)
+            bulbs.setColorAt(i, Math.abs(spots[i][0]) > lit * 12.6 ? unlit : on ? chase || alarm ? hot : warm : dim)
         }
         bulbs.instanceColor.needsUpdate = true
     }
 
-    return {root, paint, update, refresh, level}
+    return {root, paint, update, refresh, level, light}
 }
 
 /** Short painted words that pop where something happened and drift away. */

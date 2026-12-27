@@ -1,0 +1,111 @@
+export const LENGTH = {welcome: 2, first: 2.6, level: 2.4}
+
+function unit(t) {
+    return Math.max(0, Math.min(1, t))
+}
+
+function ease(t) {
+    t = unit(t)
+    return t * t * (3 - 2 * t)
+}
+
+// Each sampler owns its scratch pose. Consume it before sampling again.
+const shot = {k: 0, x: 0, y: 7.4, z: 15.1, lx: 0, ly: 2.7, lz: -1.7}
+
+export function camera(kind, age) {
+    shot.k = 0
+    shot.y = 7.4
+    shot.z = 15.1
+    shot.ly = 2.7
+    shot.lz = -1.7
+    if (kind === 'first') {
+        // Pull back over the centre lane as we descend. The aim leaves
+        // the sign early enough to frame the first landing.
+        const t = unit(age / LENGTH.first)
+        const high = (1 - t) ** 2
+        const aim = 1 - ease(t * 1.65)
+        shot.k = 1 - ease((t - .6) / .4)
+        shot.y += 21 * high
+        shot.z -= 10 * high * (1 - t)
+        shot.ly += 6.35 * aim
+        shot.lz -= 15.5 * aim
+    } else if (kind === 'level') {
+        const push = ease(age / .93) * (1 - ease((age - 1.55) / (LENGTH.level - 1.55)))
+        shot.k = push
+        shot.y -= 1.3 * push
+        shot.z -= 3.6 * push
+        shot.ly -= .6 * push
+        shot.lz -= 7 * push
+    }
+    return shot
+}
+
+const hero = {y: 0, squash: 1}
+
+export function heroDrop(kind, age) {
+    const t = kind === 'welcome' ? age : LENGTH.welcome
+    hero.y = 10 * (1 - unit(t / .9) ** 2)
+    hero.squash = 1 - .28 * ease((t - .9) / .1) * (1 - ease((t - 1) / .32))
+    return hero
+}
+
+const robot = {y: 0, squash: 1, show: false}
+
+export function robotDrop(kind, i, age, stays) {
+    robot.y = 0
+    robot.squash = 1
+    robot.show = stays
+    if (kind !== 'first' || age >= LENGTH.first) return robot
+
+    const t = age - (1 + .25 * i)
+    robot.show = t >= -.7 && (stays || age < 2.22)
+    const bounce = unit((t - .07) / .26)
+    robot.y = 12 * (1 - unit(1 + t / .7) ** 2) + 4 * .38 * bounce * (1 - bounce)
+    robot.squash -= .19 * ease(t / .07) * (1 - ease((t - .07) / .14))
+    // Return the hidden mesh to its anchor before handing back to play.
+    if (!stays) robot.y -= 5 * ease((age - 1.84) / .38) * (1 - ease((age - 2.22) / .37))
+    return robot
+}
+
+const scene = {throwAge: 99, disc: false, dx: 0, dy: 0, dz: 0, paddle: 0, bat: 0, flash: 0}
+
+export function trick(name, age) {
+    scene.throwAge = 99
+    scene.disc = false
+    scene.dx = scene.dy = scene.dz = 0
+    scene.paddle = scene.bat = scene.flash = 0
+    if (age < 0 || age >= LENGTH.level) return scene
+
+    switch (name) {
+        case 'beat': {
+            const second = age >= .8
+            const clock = second ? age - .8 : age
+            // pose() has finished its follow-through by half a second.
+            if (clock < .55) scene.throwAge = clock
+            scene.paddle = ease((age - .94) / .3) * (1 - ease((age - 1.87) / .3))
+            const hit = age - .55
+            const deflect = age - 1.35
+            scene.flash = ease(hit / .04) * (1 - unit((hit - .04) / .16))
+            scene.bat = ease(deflect / .05) * (1 - unit((deflect - .05) / .5))
+            if (deflect >= 0) {
+                // Off to the outside of the court and low, so it never crosses the sign.
+                const u = unit(deflect / .56)
+                scene.disc = u < 1
+                scene.dx = 1 + 1.3 * u
+                scene.dz = 1 - .55 * u
+                scene.dy = u * (7 - 4 * u)
+                const reset = 1 - ease((deflect - .56) / .48)
+                scene.dx *= reset
+                scene.dz *= reset
+                scene.dy *= reset
+            } else {
+                const f = unit((clock - .15) / .4)
+                scene.disc = clock >= .15 && clock <= .55
+                scene.dx = scene.dz = f * (1 - ease((clock - .55) / .24))
+                scene.dy = .42 * Math.sin(Math.PI * f)
+            }
+            break
+        }
+    }
+    return scene
+}
