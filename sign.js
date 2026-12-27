@@ -113,8 +113,18 @@ export function makeSign({T, group, mesh, soft}) {
         }
         const ink = alarm ? CREAM : win ? NAVY : p.ink, loud = alarm ? '#ffe08a' : win ? NAVY : p.loud
         // On the start and end boards the name is painted large, so the small one steps aside.
-        plate.visible = name.visible = !s.title
-        if (s.title) {
+        plate.visible = name.visible = !s.title && !s.name
+        if (s.name) {
+            fit('TRYOUT', 330, 1500);
+            write('TRYOUT', W / 2, 292, RED)
+            // A throwing disc on each side of the name.
+            for (const x of [330, W - 330]) for (const [r, color] of [[118, NAVY], [102, GOLD], [66, '#ffe07a']]) {
+                c.beginPath();
+                c.arc(x, H / 2, r, 0, 7);
+                c.fillStyle = color;
+                c.fill()
+            }
+        } else if (s.title) {
             fit('TRYOUT', 285, 900);
             write('TRYOUT', 90, 275, RED, 'left')
             const [a, b] = lines(s.text)

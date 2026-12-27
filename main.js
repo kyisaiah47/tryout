@@ -423,7 +423,8 @@ function guide(t, dt) {
         hud.board(g, line)
         // A blocked throw is only news while cover is still new.
         if (g.event && !board && (g.event !== 'BLOCKED' || g.stage === 0)) hud.impact(g, landed)
-    } else sign.paint({title: true, text: 'The robots learn your habits. <b>Can you fool them?</b>'})
+    } else if (g.done) sign.paint({name: true})
+    else sign.paint({title: true, text: 'The robots learn your habits. <b>Can you fool them?</b>'})
     sign.update(t, !show && !board ? 'title' : line.urgent ? 'urgent' : line.win ? 'win' : '')
     g.event = ''
     words.update(t, c, calm)
@@ -452,20 +453,18 @@ function guide(t, dt) {
     // Circles stay quiet until moving is the thing to do.
     const over = hover && show ? pick(...hover) : {}
     canvas.style.cursor = over.pad !== undefined ? 'pointer' : 'crosshair'
-    // Before the first hit, show faintly where you can go. After that, only when it matters.
-    const first = g.t < 8 && !g.hits
     covers.forEach((m, i) => {
         const here = i === g.pad && !g.move,
             called = i === line.pad || line.id === 'core' && i === 10 || line.gadgets && i > 2 && i < 6
-        // Never invite the player onto the red lane.
-        const loud = called || over.pad === i || g.move?.id === i || line.id === 'dodge' || line.id === 'move' && !(g.stage === 2 && pads[i].lane === g.watch) || line.id === 'switch' && pads[i].lane !== g.watch
+        // Only the circle to use next is lit, plus the one under the pointer and the one being run to.
+        const loud = called || over.pad === i || g.move?.id === i
         m.material.transparent = true
         const gold = line.id === 'core' && i === 10
         m.material.color.setHex(here ? g.warning ? red : white : gold ? 0xffc234 : teal)
         // The gold ring sits behind the barrel, so it draws on top of it.
         m.material.depthTest = !gold
         m.renderOrder = gold ? 5 : 0
-        m.material.opacity = here || loud ? 1 : first ? .3 : 0
+        m.material.opacity = here || loud ? 1 : 0
         m.scale.setScalar(called && !calm ? (gold ? 1.6 : 1.12) + .12 * Math.sin(t * 9) : gold ? 1.6 : over.pad === i ? 1.12 : 1)
     })
 
@@ -611,8 +610,10 @@ function draw(ms) {
         ring.parent.scale.y = T.MathUtils.damp(ring.parent.scale.y, low ? .16 : 1, calm ? 60 : 11, dt)
     })
     pennant.root.visible = ended > .02
-    // The scoreboard lifts out of the way of the result.
-    sign.root.position.y = 9.05 + ended * 24
+    // The sign moves into the open sky beside the result, the same size from every cover.
+    const far = c.position.z + 17.2
+    sign.root.position.set(mix(0, side + .425 * far), mix(9.05, 4.3 + .163 * far), -17.2)
+    sign.root.scale.setScalar(mix(.92, .0236 * far))
     if (pennant.root.visible) {
         // Close to the camera, so no plant can stand in front of it.
         pennant.root.position.set(g.x - 3.45, 0, g.z + 4.7)

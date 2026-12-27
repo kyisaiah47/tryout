@@ -113,15 +113,16 @@ export function makeAthlete({T, s, mesh, group}) {
         frame.rotation.y = yaw + spin
         frame.position.y = .58 * lift
         const reach = lean * (1 - wind) * (1 - whip)
-        // Fold the torso into the hips while keeping the head full size.
-        jacket.scale.y = 1 - .29 * duck
-        const pitch = -.105 - .735 * duck - .56 * run + 1.06 * slide + .62 * hit - .54 * slump - .18 * whip
-        jacket.position.set(.063 * sway + .045 * sway * duck + .31 * reach - .19 * whip - .14 * hit,
-            1.092 + (.034 - .022 * duck) * breath - .85 * duck - .795 * slide - .17 * slump - .11 * hit + run * (.095 * stride * stride - .08),
-            .66 + .51 * duck + .24 * slide + .26 * hit + .36 * slump - .37 * run)
+        // Sink into a staggered stance and reach the chin ahead of the collar.
+        jacket.scale.y = 1 - .14 * duck
+        const pitch = -.105 - .455 * duck - .56 * run + 1.06 * slide + .62 * hit - .54 * slump - .18 * whip
+        jacket.position.set(.063 * sway - .034 * sway * duck - .04 * duck + .31 * reach - .19 * whip - .14 * hit,
+            1.092 + (.034 - .018 * duck) * breath - .548 * duck - .795 * slide - .17 * slump - .11 * hit + run * (.095 * stride * stride - .08),
+            .66 + .215 * duck + .24 * slide + .26 * hit + .36 * slump - .37 * run)
         jacket.rotation.set(pitch, .13 + .085 * sway - .57 * reach - .99 * wind + 1.32 * whip - .31 * run * stride,
             -.055 * sway - .56 * reach + .21 * hit + .28 * slide, 'ZXY')
-        onJacket(helmet.position, 0, 1.445 - .045 * duck, 0)
+        helmet.scale.setScalar(1 - .33 * duck)
+        onJacket(helmet.position, 0, 1.445 - .275 * duck, -.272 * duck)
         helmet.position.y += .025 * breath * rise
         helmet.rotation.set(.065 + .32 * pitch - .51 * slump, .27 * sin(2.3 * t) + .19 * lean + .24 * whip,
             -.13 - .097 * sway - .165 * lean + .28 * hit)
@@ -131,26 +132,28 @@ export function makeAthlete({T, s, mesh, group}) {
             const j = i * 2 - 1, side = sides[i], swing = j * stride * run
             onJacket(hip, .208 * j, 0, 0)
             const climb = run * max(0, j * cos(18 * t))
-            foot.set(j * (.39 + .245 * duck - .16 * run) + .48 * whip * i,
+            foot.set(j * (.39 + .09 * duck - .16 * run) + .48 * whip * i,
                 .205 + .51 * climb + .21 * lift * i + .17 * hit * i + .71 * whip * i,
-                .8 + .135 * j + 1.18 * whip * i + .83 * swing - slide * (i ? .69 : 1.02) + .54 * hit * i - .37 * run)
+                .8 + .135 * j + (.135 * j + .27) * duck + 1.18 * whip * i + .83 * swing - slide * (i ? .69 : 1.02) + .54 * hit * i - .37 * run)
             side.shoe.position.set(foot.x, foot.y - .205, foot.z)
-            side.shoe.rotation.y = -j * (.22 + .56 * duck) * (1 - run)
+            side.shoe.scale.y = 1 - .13 * duck
+            side.shoe.rotation.y = -j * (.22 + .18 * duck) * (1 - run)
             knee.lerpVectors(hip, foot, .5)
             const bend = Math.sqrt(max(.006, .273 - .25 * hip.distanceToSquared(foot)))
-            knee.x += j * bend * (.32 + .58 * duck)
-            knee.z -= bend * (.92 - .47 * duck) * (1 - slide)
-            knee.y += .26 * duck + .29 * climb + .35 * slide * i + .11 * slide
+            // The lead knee tracks over the toe, the rear ankle stays behind its knee.
+            knee.x = mix(knee.x + j * bend * .32, i ? .574 : -.65 - .018 * breath, duck)
+            knee.z = mix(knee.z - bend * .92 * (1 - slide), i ? .89 : .49 + .022 * breath, duck)
+            knee.y += (i ? .042 : .146) * duck + .29 * climb + .35 * slide * i + .11 * slide
             span(side.thigh, hip, knee)
             span(side.shin, knee, foot)
             onJacket(shoulder, .526 * j, .727, 0)
             elbow.copy(shoulder)
-            elbow.x += j * (.228 + .11 * duck + .225 * win + .26 * hit - .164 * slump)
-            elbow.y += -.39 + .216 * duck + .31 * slide + .745 * win + .28 * whip
+            elbow.x += j * (.228 + .225 * win + .26 * hit - .164 * slump)
+            elbow.y += -.39 + .31 * slide + .745 * win + .28 * whip
             elbow.z += .148 - .51 * swing + .22 * slide - .36 * whip * j
-            elbow.x = mix(elbow.x, knee.x, duck)
-            elbow.y = mix(elbow.y, knee.y + .18, duck)
-            elbow.z = mix(elbow.z, knee.z + .04, duck)
+            elbow.x = mix(elbow.x, shoulder.x + j * (i ? .482 : .389), duck)
+            elbow.y = mix(elbow.y, shoulder.y - (i ? .278 : .118), duck)
+            elbow.z = mix(elbow.z, shoulder.z + (i ? .293 : .15), duck)
             if (i) {
                 elbow.x = mix(mix(elbow.x, .89, wind), -.41, whip)
                 elbow.z = mix(mix(elbow.z, 1.35, wind), -.18, whip)
@@ -165,9 +168,11 @@ export function makeAthlete({T, s, mesh, group}) {
                 palm.z = mix(mix(palm.z, 1.61, wind), -.08, whip)
                 palm.y += .42 * wind
             }
-            palm.x = mix(palm.x, i ? 1.09 + .045 * sway : -.65, duck)
-            palm.y = mix(max(.205, palm.y), i ? .65 + .03 * breath : .191, duck)
-            palm.z = mix(palm.z, i ? 1.12 : .32, duck)
+            palm.x = mix(palm.x, i ? elbow.x + .196 + .036 * sway : knee.x, duck)
+            palm.y = mix(max(.205, palm.y), i ? elbow.y + .437 + .032 * breath : knee.y + .245, duck)
+            palm.z = mix(palm.z, i ? elbow.z + .25 : knee.z - .015, duck)
+            // Swing the wrist around the elbow as the forearm changes direction.
+            if (i) palm.x += .94 * duck * rise
             span(side.sleeve, shoulder, elbow)
             span(side.cuff, elbow, palm)
         }
@@ -179,9 +184,10 @@ export function makeAthlete({T, s, mesh, group}) {
             for (let i = 0; i <= steps; i++) {
                 const u = i / steps, phase = 7 * t - 6 * u + k, delay = throwAge - .17 * u
                 const snap = smooth(delay / .085) * (1 - smooth((delay - .1) / .29))
-                const x = knot.x + u * (-1.54 + .85 * k + 1.23 * trail + .29 * sin(phase * .61) + 1.49 * snap)
-                const y = knot.y + u * (-.86 - .34 * k + (.44 + .28 * k) * duck + .66 * trail + .48 * slide + .21 * sin(phase) + .56 * snap + .46 * slump)
-                const z = knot.z + u * (1.86 - .31 * k - .65 * duck + .68 * trail + .12 * cos(phase))
+                const sweep = duck * (1 - u)
+                const x = knot.x + u * (-1.54 - (.22 + .36 * k) * duck - .69 * sweep + .85 * k + 1.23 * trail + .29 * sin(phase * .61) + 1.49 * snap)
+                const y = knot.y + u * (-.86 - .34 * k + (.55 + .17 * k) * duck + .34 * sweep + .66 * trail + .48 * slide + .21 * sin(phase) + .56 * snap + .46 * slump)
+                const z = knot.z + u * (1.86 - .31 * k - .99 * duck + .68 * trail + .12 * cos(phase))
                 const w = (.176 - .043 * k) * (1 - .59 * u) * (1 - smooth((u - .87) / .13))
                 const fold = .62 + .39 * sin(phase + .8)
                 for (let n = -1; n <= 1; n++) pos.setXYZ(3 * i + 1 + n, x + n * w,

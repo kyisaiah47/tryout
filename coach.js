@@ -25,7 +25,8 @@ export function escape(g) {
     let best = -1, cost = Infinity
     pads.forEach((p, i) => {
         const d = Math.hypot(p.x - g.x, p.z - g.z)
-        if (i === g.pad || d < 1.4) return
+        // Never send the player onto the red lane.
+        if (i === g.pad || d < 1.4 || g.stage === 2 && p.lane === g.watch) return
         const c = d + (p.z > g.z + .3 ? 3 : 0) + (g.stage === 0 && !g.gear && i > 2 && i < 6 ? -4 : 0)
         if (c < cost) {
             cost = c;
@@ -40,7 +41,7 @@ function wanted(g, m) {
     // Point at a robot that is not hidden behind the core.
     const open = near.find(([b]) => !guarded(g, b) && Math.abs(b.x) > 1.7) || near.find(([b]) => !guarded(g, b)) || near[0]
     if (g.warning && !g.move) return {
-        id: 'move', urgent: true, text: 'Move! <b>Click another circle</b>', pad: escape(g),
+        id: 'move', urgent: true, text: 'Move! <b>Click the circle</b>', pad: escape(g),
         left: clamp(g.remaining / 1.8, 0, 1)
     }
     if (g.hold && g.peek > .3 && near.some(([b]) => attacking(g, b))) return {
