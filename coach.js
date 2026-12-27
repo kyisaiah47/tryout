@@ -1,5 +1,5 @@
 import {pads, clamp} from './rules.js'
-import {guarded} from './match.js'
+import {guarded, habit} from './match.js'
 
 // One instruction at a time. This module decides what the player should read next.
 // It has no DOM, so the tests can replay a whole match and count the changes.
@@ -7,10 +7,15 @@ export const LANES = ['left', 'middle', 'right']
 export const GADGETS = ['Shield', 'Decoy', 'Bounce']
 
 const tips = {
-    Captain: 'Hit purple. <b>It slows them all</b>',
-    Spotter: 'Orange reveals you. <b>Hit it first</b>',
-    Rusher: 'Red charges at you. <b>Hit it early</b>',
-    Shield: 'Blue has a shield. <b>Change lanes</b>'
+    Captain: 'Captain gives orders. <b>Hit it to slow them all</b>',
+    Spotter: 'Spotter finds you. <b>Hit it first</b>',
+    Rusher: 'Rusher charges at you. <b>Hit it early</b>',
+    Shield: 'Shield hides. <b>Throw from another side</b>'
+}
+const picked = {
+    Shield: 'Your bubble <b>stops one hit</b>',
+    Decoy: 'Your decoy <b>fools them while you run</b>',
+    Bounce: 'Your bouncy disc <b>beats shields</b>'
 }
 
 export const attacking = (g, b) => b.dead <= g.t && b.next - g.t < .65
@@ -38,24 +43,57 @@ function wanted(g, m) {
         id: 'move', urgent: true, text: 'Move! <b>Click another circle</b>', pad: escape(g),
         left: clamp(g.remaining / 1.8, 0, 1)
     }
-    if (g.hold && g.peek > .3 && near.some(([b]) => attacking(g, b))) return {id: 'duck', urgent: true, text: 'Let go <b>to duck!</b>'}
-    if (g.rewardUntil > t) return {id: 'fooled', win: true, text: 'You fooled them! <b>+150</b>'}
-    if (m.batted > t) return {id: 'batted', text: 'They knew. <b>Leave the red lane</b>', pad: feint(g)}
-    if (m.blocked > t) return {id: 'blocked', text: 'Shield! <b>Throw from another lane</b>'}
+    if (g.hold && g.peek > .3 && near.some(([b]) => attacking(g, b))) return {
+        id: 'duck',
+        urgent: true,
+        text: 'Let go <b>to hide!</b>'
+    }
+    if (g.rewardUntil > t) return {id: 'fooled', win: true, text: 'You fooled them! <b>They are dizzy</b>'}
+    if (m.batted > t) return {id: 'batted', text: 'They saw it coming. <b>Leave the red lane</b>', pad: feint(g)}
+    if (m.blocked > t) return {id: 'blocked', text: 'It has a shield. <b>Throw from another side</b>'}
 
     if (g.stage === 0) {
         if (!g.hits && !g.claim) return {id: 'throw', text: '<b>Click the robot</b> to throw', bot: open?.[1]}
-        if (!m.moved) return {id: 'dodge', text: '<b>Click a mint circle</b> to dodge', gadgets: !g.gear, pad: g.gear ? escape(g) : -1}
-        if (!g.peeked && t - m.moved < 9 && !g.claim) return g.hold
-            ? {id: 'steady', text: 'Drag onto a robot. <b>Let go to duck</b>', bot: open?.[1]}
-            : {id: 'peek', text: '<b>Hold your circle</b> to peek', self: true}
-        if (g.claim) return t < (m.claimed ??= t) + 2.5 ? {id: 'mine', win: true, text: 'The core is yours!'} : {id: 'points', text: 'Keep hitting. <b>Build your streak</b>'}
-        if (g.hits < 3) return {id: 'hits', text: `Hit <b>${3 - g.hits} more</b> to unlock the core`, bot: open?.[1]}
-        return {id: 'core', text: '<b>Run to the gold core</b>', core: true}
+        // The goal comes right after the first hit, while the cage opens a notch.
+        m.scored ??= t
+        if (!m.moved && g.hits < 3 && t < m.scored + 1.5) return {
+            id: 'goal',
+            text: `<b>Hit ${3 - g.hits} more</b> to open the core`,
+            core: true
+        }
+        if (!m.moved) return {
+            id: 'dodge',
+            text: '<b>Click a circle</b> to run there',
+            gadgets: !g.gear,
+            pad: g.gear ? escape(g) : -1
+        }
+        // The painted eye opens together with the sentence that explains it.
+        const eye = habit(g)
+        if (!m.eyed && eye.sure > .55) m.eyed = t
+        if (m.eyed && t < m.eyed + 3) return {id: 'eye', text: 'See the eye? <b>They expect you in this lane</b>'}
+        if (g.claim) {
+            if (t < (m.claimed ??= t) + 2.5) return {id: 'mine', win: true, text: 'The core is yours!'}
+            if (g.gear && t < m.claimed + 5) return {id: 'gear', text: picked[g.gear]}
+            // The finer skill waits until they can throw, run and take the core.
+            if (!g.peeked && t < m.claimed + 14) return g.hold
+                ? {id: 'steady', text: 'Drag onto a robot. <b>Let go to hide</b>', bot: open?.[1]}
+                : {id: 'peek', text: '<b>Hold down on yourself</b> to stand up', self: true}
+            return {id: 'points', text: 'Keep hitting. <b>Your points grow</b>'}
+        }
+        if (g.hits < 3) return {id: 'hits', text: `<b>Hit ${3 - g.hits} more</b> to open the core`, bot: open?.[1]}
+        return {id: 'core', text: '<b>Run to the gold ring</b> to take the core', core: true}
     }
     if (g.stage === 1) {
-        if (t < 43.5) return {id: 'hold', text: 'They want it back. <b>Protect it</b>', core: true}
-        if (t > 79) return {id: 'habit', text: 'Pick one lane. <b>Teach them a habit</b>'}
+        if (t < 43.5) return {id: 'hold', text: 'They want the core back. <b>Keep hitting them</b>', core: true}
+        if (t > 79) return {id: 'habit', text: 'Keep throwing from one lane. <b>Then switch!</b>'}
+        // The idea of the game, said once, while the robots are visibly staring at the lane.
+        const seen = habit(g)
+        if (!m.learned && t > 47 && seen.sure > .55) m.learned = t
+        if (m.learned && t < m.learned + 4) return {
+            id: 'learning',
+            text: 'The robots learn <b>where you throw from</b>',
+            lane: seen.lane
+        }
         if (m.tip && t < m.tip.until && g.bots[m.tip.bot].dead > t) m.tip.until = t
         if (m.tip && t < m.tip.until) return {id: m.tip.id, text: m.tip.text, bot: m.tip.bot}
         if (!m.tip || t > m.tip.until + 2.5) {
@@ -69,10 +107,14 @@ function wanted(g, m) {
         return {id: 'power', text: 'Every hit <b>powers the core</b>'}
     }
     // One rule in Clutch: the red lane is where they expect you.
-    if (pads[g.pad].lane === g.watch) return {id: 'switch', text: `They expect you ${LANES[g.watch]}. <b>Switch lanes</b>`, pad: feint(g)}
+    if (pads[g.pad].lane === g.watch) return {
+        id: 'switch',
+        text: `They expect you ${['on the left', 'in the middle', 'on the right'][g.watch]}. <b>Switch lanes</b>`,
+        pad: feint(g)
+    }
     return g.trapReady
         ? {id: 'strike', text: 'They look the wrong way. <b>Throw!</b>', bot: open?.[1]}
-        : {id: 'teach', text: 'Stay off red. <b>Finish the robots</b>', bot: open?.[1]}
+        : {id: 'teach', text: 'Stay off red. <b>Drain their batteries</b>', bot: open?.[1]}
 }
 
 /** Closest cover in a lane the robots are not watching. */
@@ -112,7 +154,13 @@ export function coach(g) {
 /** The same plate on the second screen, written for people who are watching. */
 export function watching(g) {
     if (g.rewardUntil > g.t) return {id: 'fooled', win: true, text: 'They fooled the robots!'}
-    if (g.stage === 0) return g.claim ? {id: 'mine', text: 'The core is captured'} : {id: 'hits', text: 'Three hits open <b>the core</b>'}
-    if (g.stage === 1) return {id: 'power', text: 'Every hit <b>powers the core</b>'}
-    return {id: 'switch', text: `The robots expect <b>${LANES[g.watch]}</b>`}
+    if (g.stage === 0) return g.claim ? {id: 'mine', text: 'They captured <b>the core</b>'} : {
+        id: 'hits',
+        text: 'Three hits open <b>the golden core</b>'
+    }
+    if (g.stage === 1) return habit(g).sure > .5 ? {
+        id: 'learning',
+        text: 'The robots learn <b>where they throw from</b>'
+    } : {id: 'power', text: 'Every hit <b>powers the core</b>'}
+    return {id: 'switch', text: `The robots expect <b>the ${LANES[g.watch]} lane</b>`}
 }

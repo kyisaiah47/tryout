@@ -11,7 +11,7 @@ function send(type, [u, v], buttons) {
 const down = at => { send('pointerdown', at, 1); hand.down = true }
 const drag = at => send('pointermove', at, 1)
 const up = () => { if (hand.down) { hand.down = false; canvas.dispatchEvent(new PointerEvent('pointerup', {bubbles: true, pointerId: 1})) } }
-let throwAt = 0, runAt = 0, peekAt = 0, last = 0, games = 0, side = 0, over = false
+let readAt = 0, throwAt = 0, runAt = 0, peekAt = 0, last = 0, games = 0, side = 0, over = false
 
 function player(now) {
     requestAnimationFrame(player)
@@ -22,7 +22,7 @@ function player(now) {
         if (!window.watchOnce && !document.getElementById('card').hidden) document.getElementById('again').click()
         return
     }
-    if (over || t < last) { over = false; throwAt = runAt = peekAt = 0; side = 0 }
+    if (over || t < last) { over = false; readAt = throwAt = runAt = peekAt = 0; side = 0 }
     last = t
     const danger = s.bots.some(b => b.up && b.attack)
     if (hand.down) {
@@ -36,9 +36,11 @@ function player(now) {
     const lane = t < 62 ? -1 : s.stage < 2 || s.watch !== 0 ? 0 : 2
     const moveTo = id => { if (id === s.pad || id < 0) return false; down(s.pads[id]); up(); runAt = t + 3.1; throwAt = Math.max(throwAt, t + .75); return true }
     if (s.started && s.warning) { if (moveTo(lane < 0 ? s.target : [[9, 6], [], [11, 8]][lane].find(i => i !== s.pad))) return }
-    if (!s.claim && s.hits >= 3 && s.pad !== 10 && t > 9) { if (t > runAt - 1.6) { down(s.core); up(); runAt = t + 3 } return }
+    if (!s.claim && s.hits >= 3 && s.pad !== 10 && (s.line === 'core' ? t > runAt - 1.2 : t > 16)) { if (t > runAt - 1.6) { down(s.core); up(); runAt = t + 3 } return }
     if (s.line === 'peek' && t > throwAt) { down(s.pads[s.pad]); peekAt = t; return }
-    if (s.started && s.hits > 0 && t > runAt && !danger) {
+    // A newcomer reads the running hint before the first run.
+    if (s.line === 'dodge' && !readAt) readAt = t + 1.1
+    if (s.started && s.hits > 0 && t > Math.max(runAt, readAt || t + 1) && !danger) {
         const route = lane < 0 ? [4, 7, 3, 10, 5, 8, 12, 9] : lane === 0 ? [9, 6] : [11, 8]
         if (moveTo(route[side++ % route.length])) return
     }

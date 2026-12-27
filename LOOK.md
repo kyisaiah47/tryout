@@ -19,3 +19,37 @@ Compare silhouette, opponent visibility and motion before choosing. The current 
 Compared three browser palettes at the same camera. Glass blended the mint markers into the left lane. Stone put similar warm lanes side by side. Selected blue, cream and orange with striped pennants. Reduced haze on bots, replaced floating planters, added palms and faded obstructing barriers. The skyline repeats and the player can read as kneeling when ducked.
 
 The private comparison pairs the running stage with [Sketchline](https://kyisaiah47.dev/hackathons/chroma-tests/sketchline/) for morning light and a distinctive athlete, [Dr1v3n Wild](https://js13kgames.com/2024/games/dr1v3n-wild) for perspective and [Triska](https://js13kgames.com/2025/games/triska-the-ninja-cat) for a single unmistakable action. The rooftop still has more competing cues than Triska. No reference assets are bundled.
+
+
+## One rooftop, one core, one eye (Dec 26, second look)
+A review of our own screen found web-page labels, a small power core and six things talking at once. We collected 48 store stills from eight released games and noted one idea from each. Nothing from them is in the game.
+
+| Game | What we took |
+|---|---|
+| Party Animals, PlateUp!, Overcooked! 2 | Chunky props with a dark rim, so shapes read from across a room |
+| Dead Space, Metro Exodus | Status lives on the object, not in a panel |
+| Rocket League | Score and clock hang in the arena |
+| SUPERHOT | One colour is reserved for danger |
+| Firewatch | Soft layered sky so the front stays clear |
+
+Three scoreboards were built and compared at the same camera.
+
+| Board | Result |
+|---|---|
+| Cream enamel sign | Chosen. Cleanest against the sky, dark numbers easy to read |
+| Night board with lit digits | Dropped. Heavy, competes with the core, digits dim in daylight |
+| Red cloth banner | Dropped. It uses up the danger colour |
+
+What changed: the core is a large barrel that shows its own charge. Score, clock and the one current hint are painted on the rooftop sign. Each robot has its own shape, colour and pose. Hit words appear where the hit happens. A large eye turns to the lane the robots expect next. Crates in front of the player are simply left out.
+
+### Blind reads, failures included
+Reviewers were fresh AI agents who saw stills only and knew nothing about the game. They are not people and did not play.
+
+| Round | What to throw at | How to move | Robots predict you | Clear overall |
+|---|---|---|---|---|
+| 1 | yes | **no** | **3 of 10** | 5 of 10 |
+| 2 | yes | yes | read as "watching you", 5 of 10 in the first 12 seconds | 7 |
+| 3 | yes | yes | 6 of 10 | 6 |
+| 4 | yes | yes | 7 of 10 | 6 |
+
+Still open after round 4: about seven messages in the first 11 seconds is a lot, the eye has no visible effect in the first ten seconds, the gold ring can overlap the pickups, and robots at the back can overlap each other.

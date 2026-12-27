@@ -1,90 +1,326 @@
-<!doctype html><html lang=en><meta charset=utf-8><title>TRYOUT • Can you fool the robots?</title><meta name=viewport content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang=en>
+<meta charset=utf-8>
+<title>TRYOUT • Can you fool the robots?</title>
+<meta name=viewport content="width=device-width,initial-scale=1">
 <style>
-@font-face{font-family:Court;font-weight:600;src:url(court-600.woff2)}
-@font-face{font-family:Court;font-weight:800;src:url(court-800.woff2)}
-@font-face{font-family:Court;font-weight:800;font-style:italic;src:url(court-800i.woff2)}
-:root{--ink:#14294a;--paper:#fffaf0;--mint:#4df5d5;--deep:#00806c;--gold:#ffc83d;--red:#d93410;--line:#14294a24}
-*{box-sizing:border-box;user-select:none;margin:0}
-body{background:#cfe9f7;color:var(--ink);font:600 16px Court,"Arial Narrow",Arial,sans-serif;overflow:hidden}
-main{position:absolute;inset:0;margin:auto;width:min(100vw,177.7778vh);aspect-ratio:16/9;height:fit-content;touch-action:none;container-type:inline-size;overflow:hidden}
-canvas{display:block;width:100%;cursor:crosshair}
-[hidden]{display:none!important}
+    @font-face {
+        font-family: Court;
+        font-weight: 600;
+        src: url(court-600.woff2)
+    }
 
-/* A hit you took. */
-#hurt{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 9cqw 2cqw #d93410;opacity:0;transition:opacity .3s}.hurt #hurt{opacity:.85;transition:none}
-body.free :is(#coach,#score,#stake,#impact,#gadget,#marks){display:none}
+    @font-face {
+        font-family: Court;
+        font-weight: 800;
+        src: url(court-800.woff2)
+    }
 
-/* What to do now. One plate, one line, always in the same place. */
-#coach,#score,#stake{position:absolute;top:2.4cqw;pointer-events:none;background:var(--paper);border-radius:.9cqw;box-shadow:0 .5cqw 1.6cqw #14294a30}
-#coach{left:50%;transform:translateX(-50%);width:52cqw;text-align:center;overflow:hidden;padding:.75cqw 1.2cqw 1.35cqw}
-#phase{display:flex;justify-content:space-between;font-size:1.75cqw;line-height:1.15;color:#4a5e7b}
-#line{font-size:3.5cqw;line-height:1.12;white-space:nowrap}
-#line b{font-weight:800}
-#line b{color:var(--deep)}
-#coach.win{background:var(--gold)}#coach.win b,#coach.win #phase{color:var(--ink)}
-#coach.urgent{background:var(--red);color:#fff}#coach.urgent b,#coach.urgent #phase{color:#fff}
-#time{position:absolute;left:0;bottom:0;height:.6cqw;width:100%;background:var(--mint);transform-origin:left}
-#coach.urgent #time{background:#fff}#coach.win #time{background:var(--ink)}
-#line.new{animation:arrive .22s cubic-bezier(.2,1.5,.5,1)}
-@keyframes arrive{from{transform:translateY(.8cqw);opacity:.2}}
+    @font-face {
+        font-family: Lilita;
+        src: url(lilita.woff2)
+    }
 
-/* Your points on the left, the thing at stake on the right. */
-#score,#stake{width:19cqw;height:8.15cqw;padding:.75cqw 1.2cqw}
-#score{left:2.2cqw}#stake{right:2.2cqw}
-.cap{display:block;font-size:1.75cqw;line-height:1.15;white-space:nowrap;color:#4a5e7b}
-#capscore{display:flex;justify-content:space-between}#points{font-size:4cqw;line-height:1.12;font-weight:800;font-variant-numeric:tabular-nums}
-#impact{position:absolute;left:2.2cqw;top:11.3cqw;pointer-events:none;font:italic 800 2.7cqw/1.1 Court,Arial,sans-serif;color:#fff;background:var(--ink);border-radius:.7cqw;padding:.45cqw 1.1cqw .55cqw;white-space:nowrap;opacity:0;transform-origin:left top}
-#impact.good{background:var(--deep)}#impact.big{background:var(--gold);color:var(--ink)}#impact.bad{background:var(--red)}
-#impact.pop{animation:pop .2s cubic-bezier(.2,1.6,.5,1)}
-@keyframes pop{from{transform:scale(.7)}}
-.pips{display:flex;gap:.7cqw;margin-top:.75cqw}.pips u{width:2.6cqw;height:2.6cqw;border-radius:50%;border:.35cqw solid var(--ink)}.pips u.on{background:var(--mint)}
-.gauge{height:2.3cqw;border-radius:2cqw;background:#14294a1f;margin-top:.85cqw;overflow:hidden}.gauge s{display:block;height:100%;background:var(--gold);border-radius:2cqw}.gauge.low s{background:var(--red)}
-.read{display:flex;gap:.45cqw;margin-top:.55cqw}.read u{flex:1;height:3.2cqw;border-radius:.45cqw;background:#14294a17;text-decoration:none;text-align:center;font:800 2.2cqw/3.2cqw Court,Arial}.read u.watch{background:var(--red);color:#fff}
-#gadget{position:absolute;right:2.2cqw;top:11.3cqw;pointer-events:none;font-size:1.9cqw;padding:.35cqw .9cqw .45cqw;border-radius:.7cqw;background:var(--paper)}
-#gadget.alert{background:var(--red);color:#fff}
+    :root {
+        --ink: #122741;
+        --cream: #fff5db;
+        --mint: #4df5d5;
+        --gold: #ffc234;
+        --red: #e2391b
+    }
 
-/* Marks on the court. Small shapes, almost no words. */
-#marks{position:absolute;inset:0;pointer-events:none}
-#marks>*{position:absolute;transform:translate(-50%,-100%)}
-.mark{display:flex;flex-direction:column;align-items:center;gap:.25cqw}
-.mark svg{width:3.1cqw;height:3.1cqw;display:block}
-.charge{display:flex;gap:.3cqw}.charge u{width:1.4cqw;height:1.4cqw;border-radius:50%;background:var(--ink);border:.2cqw solid #fff}.charge u.off{background:#fff8}
-#here{z-index:2}#here svg{width:4.6cqw;height:4.2cqw;display:block;margin:auto;animation:nod .6s ease-in-out infinite alternate;filter:drop-shadow(0 .25cqw 0 #14294a50)}
-@keyframes nod{to{transform:translateY(-.9cqw)}}
-.pick{font:800 1.95cqw/1.1 Court,Arial;background:var(--ink);color:#fff;border-radius:.6cqw;padding:.35cqw .8cqw .45cqw}
+    * {
+        box-sizing: border-box;
+        user-select: none;
+        margin: 0
+    }
 
-button,select{cursor:pointer;border:0;border-radius:.6cqw;font:600 1.6cqw/1.2 Court,Arial,sans-serif;color:var(--ink);background:var(--paper);padding:.65cqw 1.2cqw}
-button:hover,select:hover{background:#fff}button:focus-visible,select:focus-visible{outline:.35cqw solid var(--gold);outline-offset:.2cqw}
-.go{background:var(--mint);font:italic 800 3.2cqw/1 Court,Arial;border-radius:.9cqw;padding:1.1cqw 2.8cqw 1.25cqw;box-shadow:0 .5cqw 0 var(--ink)}.go:hover{background:#7dffe6}
-#intro{position:absolute;inset:0;pointer-events:none}#intro button{pointer-events:auto;position:absolute;bottom:2.6cqw}
-#hello{position:absolute;left:3cqw;top:3cqw;background:var(--paper);border-radius:1.4cqw;padding:1.8cqw 2.4cqw 2.4cqw;box-shadow:0 .8cqw 2.4cqw #14294a30}#intro h1{font:italic 800 8.6cqw/.86 Court,Arial;letter-spacing:-.12cqw}
-#intro p{font-size:3.3cqw;line-height:1.1;margin:.9cqw 0 1.6cqw}
-#intro #play{position:static;width:100%;font-size:4.6cqw}#wall{left:3cqw}#sound{right:3cqw}
+    body {
+        background: #cfe9f7;
+        color: var(--ink);
+        font: 400 16px Lilita, Court, sans-serif;
+        overflow: hidden
+    }
 
-#card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:62cqw;background:var(--paper);border-radius:1.6cqw;box-shadow:0 1.4cqw 5cqw #14294a55;padding:2.4cqw 3cqw 2.2cqw;overflow:hidden}
-#card header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:.15cqw solid var(--line);padding-bottom:1.3cqw}
-#outcome{font-size:2cqw}#role{font:italic 800 7.6cqw/.95 Court,Arial;letter-spacing:-.1cqw}#final{font-weight:800;font-size:5.6cqw;line-height:1;text-align:right}
-#why{font-size:2.35cqw;line-height:1.2;padding:1.3cqw 0 1.5cqw}
-#stats{display:grid;grid-template-columns:repeat(4,auto);gap:2cqw;justify-content:space-between}
-#stats div{font-size:1.55cqw;color:#4a5e7b}#stats b{display:block;font-size:3.1cqw;line-height:1.1;color:var(--ink);font-weight:800}
-#row{display:flex;gap:1cqw;align-items:center;margin-top:1.9cqw}#row .go{font-size:2.4cqw;padding:.9cqw 1.8cqw 1cqw}#row label{margin-left:auto;font-size:1.6cqw}#row select{background:#14294a14}#home{background:#14294a14}
-#fun{font-size:1.35cqw;color:#4a5e7b;margin-top:1.4cqw}#left{position:absolute;left:0;bottom:0;height:.6cqw;width:100%;background:var(--mint);transform-origin:left}
-body.start #coach,body.start #score,body.start #stake,body.start #marks,body.start #impact,body.start #gadget,body.over #marks,body.over #coach,body.over #impact,body.over #gadget,body.over #score,body.over #stake{display:none}
+    main {
+        position: absolute;
+        inset: 0;
+        margin: auto;
+        width: min(100vw, 177.7778vh);
+        aspect-ratio: 16/9;
+        height: fit-content;
+        touch-action: none;
+        container-type: inline-size;
+        overflow: hidden
+    }
 
-aside{display:none}.wall main{width:76vw;left:0;right:auto}.wall aside{display:block;position:absolute;top:0;right:0;width:24vw;height:100vh;padding:3vw 1.8vw;background:var(--paper);font-size:2vw}
-.wall :is(#impact,#gadget,.pick,#here,#hurt){display:none}
-aside h2{font:italic 800 3.2vw/1 Court,Arial;margin-bottom:1.6vw}#ranking{padding:0}#ranking li{list-style:none;display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:.35em 0}#ranking li:first-child{font-weight:800;font-size:1.25em}
-#feed{position:absolute;bottom:2.4vw;left:1.8vw;font-weight:800;color:var(--deep)}
-details{position:absolute;right:2%;bottom:2%;background:var(--paper);padding:.7em;border-radius:.8em;font-size:1.3cqw;cursor:pointer}details label{display:block;margin:.5em}details input{display:block}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+    canvas {
+        display: block;
+        width: 100%;
+        cursor: crosshair
+    }
+
+    [hidden] {
+        display: none !important
+    }
+
+    /* The match text is painted on the rooftop scoreboard. This copy is for screen readers. */
+    #line {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%)
+    }
+
+    /* A hit you took. */
+    #hurt {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        box-shadow: inset 0 0 9cqw 2cqw #d93410;
+        opacity: 0;
+        transition: opacity .3s
+    }
+
+    .hurt #hurt {
+        opacity: .85;
+        transition: none
+    }
+
+    /* Buttons are things from the court: the throwing disc and the team's enamel badges. */
+    button {
+        cursor: pointer;
+        border: 0;
+        font: inherit;
+        color: var(--ink);
+        background: none;
+        padding: 0
+    }
+
+    button:focus-visible {
+        outline: .4cqw solid var(--cream);
+        outline-offset: .4cqw
+    }
+
+    #intro, #card {
+        position: absolute;
+        inset: 0;
+        pointer-events: none
+    }
+
+    #intro button, #card button {
+        pointer-events: auto;
+        position: absolute
+    }
+
+    .disc {
+        border-radius: 50%;
+        width: 17cqw;
+        height: 17cqw;
+        font-size: 5.6cqw;
+        transform: rotate(-7deg);
+        background: radial-gradient(circle, #ffe07a 0 47%, #e98f00 47.5% 50%, var(--gold) 50.5% 60%, #ffd768 60.5% 64%, #f0a200 64.5%);
+        border: .55cqw solid var(--ink);
+        box-shadow: 0 1.3cqw 0 #b96f00, 0 1.3cqw 0 .55cqw var(--ink), 0 3cqw 2.4cqw #12274155;
+        transition: transform .12s
+    }
+
+    .disc:hover {
+        transform: rotate(-3deg) translateY(-.4cqw) scale(1.03)
+    }
+
+    .disc:active {
+        transform: rotate(-7deg) translateY(.8cqw)
+    }
+
+    #play {
+        right: 7cqw;
+        bottom: 8.5cqw
+    }
+
+    .badge {
+        width: 6cqw;
+        height: 6cqw;
+        border-radius: 50%;
+        background: var(--ink);
+        border: .4cqw solid var(--cream);
+        box-shadow: 0 .6cqw 1.2cqw #12274155
+    }
+
+    .badge:hover {
+        background: #1f416b
+    }
+
+    .badge svg {
+        width: 3.3cqw;
+        height: 3.3cqw;
+        display: block;
+        margin: auto;
+        fill: none;
+        stroke: var(--cream);
+        stroke-width: 2.6;
+        stroke-linecap: round;
+        stroke-linejoin: round
+    }
+
+    .badge .on {
+        display: none
+    }
+
+    .badge.live .on {
+        display: inline
+    }
+
+    .badge.live .off {
+        display: none
+    }
+
+    .badge.live {
+        border-color: var(--gold)
+    }
+
+    #wall {
+        left: 3cqw;
+        bottom: 3cqw
+    }
+
+    #sound {
+        left: 10.4cqw;
+        bottom: 3cqw
+    }
+
+    #again {
+        right: 4cqw;
+        bottom: 16cqw;
+        font-size: 4.1cqw;
+        line-height: .95
+    }
+
+    #ring {
+        position: absolute;
+        right: 2.8cqw;
+        bottom: 14.8cqw;
+        width: 19.4cqw;
+        height: 19.4cqw;
+        border-radius: 50%;
+        background: conic-gradient(var(--cream) calc(var(--left) * 1turn), #12274155 0);
+        mask: radial-gradient(circle, #0000 65%, #000 66%)
+    }
+
+    #card button, #ring {
+        animation: arrive .3s .55s both
+    }
+
+    @keyframes arrive {
+        from {
+            opacity: 0
+        }
+    }
+
+    /* A name tag pinned to the pennant, and a wooden arrow sign. */
+    #nick {
+        left: 12.4cqw;
+        top: 33.2cqw;
+        font-size: 2.7cqw;
+        background: var(--red);
+        color: var(--cream);
+        border: .4cqw solid var(--ink);
+        border-radius: 1cqw 1cqw 1cqw 1cqw;
+        padding: .8cqw 1.5cqw 1cqw 3.6cqw;
+        transform: rotate(-2deg);
+        box-shadow: 0 .6cqw 1.2cqw #12274155
+    }
+
+    #nick:before {
+        content: "";
+        position: absolute;
+        left: 1.2cqw;
+        top: 50%;
+        width: 1.3cqw;
+        height: 1.3cqw;
+        margin-top: -.65cqw;
+        border-radius: 50%;
+        background: var(--cream);
+        border: .3cqw solid var(--ink)
+    }
+
+    #home {
+        right: 5.6cqw;
+        bottom: 4.6cqw;
+        font-size: 2.3cqw;
+        background: #dca16a;
+        border: .4cqw solid var(--ink);
+        padding: .95cqw 2.6cqw 1.1cqw 1.4cqw;
+        clip-path: none;
+        border-radius: .6cqw 2.6cqw 2.6cqw .6cqw;
+        transform: rotate(1.5deg);
+        box-shadow: 0 .6cqw 1.2cqw #12274155
+    }
+
+    #nick:hover {
+        filter: brightness(1.1)
+    }
+
+    #home:hover {
+        filter: brightness(1.08)
+    }
+
+    details {
+        position: absolute;
+        right: 2%;
+        bottom: 2%;
+        background: var(--cream);
+        padding: .7em;
+        border-radius: .8em;
+        font-size: 1.3cqw;
+        cursor: pointer
+    }
+
+    details label {
+        display: block;
+        margin: .5em
+    }
+
+    details input {
+        display: block
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        * {
+            transition: none !important
+        }
+    }
 </style>
-<main><canvas></canvas>
-<div id=hurt></div><div id=marks></div>
-<div id=score><span class=cap id=capscore><span>Score</span><span id=streak></span></span><div id=points>0</div></div>
-<div id=coach><div id=phase><span id=stage></span><span id=clock></span></div><div id=line></div><div id=time></div></div>
-<div id=stake></div><div id=impact></div><div id=gadget hidden></div>
-<details><summary>Adjust feel</summary></details>
-<section id=intro hidden><div id=hello><h1>TRYOUT</h1><p>Can you fool the robots?</p><button id=play class=go>Play</button></div><button id=wall>Open scoreboard</button><button id=sound>Sound off</button></section>
-<section id=card hidden><header><div><div id=outcome></div><div id=role></div></div><div><span class=cap>Score</span><div id=final></div></div></header><p id=why></p><div id=stats></div><div id=row><button id=again class=go>Play again</button><button id=home>Next player</button><label>Call sign <select id=nick></select></label></div><p id=fun>For fun, not a scientific test. Scores stay on this computer and clear every day.</p><div id=left></div></section>
-</main><aside><h2>Today’s top 10</h2><ol id=ranking></ol><div id=feed>Exhibition</div></aside>
-<script src=game.js></script></html>
+<main>
+    <canvas></canvas>
+    <div id=hurt></div>
+    <p id=line aria-live=polite></p>
+    <details>
+        <summary>Adjust feel</summary>
+    </details>
+    <section id=intro hidden aria-label="Start">
+        <button id=play class=disc>Play</button>
+        <button id=wall class=badge aria-label="Open the second screen" title="Second screen">
+            <svg viewBox="0 0 32 32">
+                <rect x=3 y=5 width=26 height=17 rx=2/>
+                <path d="M11 28h10M16 22v6M9 17v-3M16 17V10M23 17v-5"/>
+            </svg>
+        </button>
+        <button id=sound class=badge aria-label="Sound" aria-pressed=false title="Sound">
+            <svg viewBox="0 0 32 32">
+                <path d="M4 12h6l8-7v22l-8-7H4z"/>
+                <path class=off d="m23 12 7 8M30 12l-7 8"/>
+                <path class=on d="M23 11c3 3 3 7 0 10M27 7c5 5 5 13 0 18"/>
+            </svg>
+        </button>
+    </section>
+    <section id=card hidden aria-label="Result">
+        <div id=ring></div>
+        <button id=again class=disc>Again</button>
+        <button id=nick title="Change your name">Guest</button>
+        <button id=home>New player</button>
+    </section>
+</main>
+<script src=game.js></script>
+</html>

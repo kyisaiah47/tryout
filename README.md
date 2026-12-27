@@ -6,10 +6,10 @@
 
 With Node installed, run `npm ci` and `npm run build` once before the event. Copy the resulting dist folder onto the booth computer. Inside that folder run `python3 -m http.server 8768 --bind 127.0.0.1` and open http://127.0.0.1:8768/ in a WebGL2 browser. Both screens can now run without Wi-Fi. Click Scoreboard and move that window to the second monitor. Keep both windows visible and on the same origin. Sound starts off.
 
-The game stores today's top ten scores with preset call signs in this browser. Replay frames live only in memory. Play again starts a fresh match. Next player returns to the automatic demonstration. The result closes after 4.7 seconds unless you open the name selector. Role labels are for fun. Reaction time measures the median delay between an opponent appearing and releasing a successful throw.
+The game stores today's top ten scores with preset call signs in this browser. Replay frames live only in memory. Play again starts a fresh match. Next player returns to the automatic demonstration. The result stays for 12 seconds. Tapping the name tag turns to the next call sign and gives you 12 more. Role labels are for fun. Reaction time measures the median delay between an opponent appearing and releasing a successful throw.
 
 ## Match
-Click robots to throw. Aim ahead of a fast target. Click a mint cover marker to sprint and slide. Hold the marker and drag toward a robot to take a steady shot, then release to duck. A red line warns of an incoming tag.
+Click robots to throw. Aim ahead of a fast target. Click a circle on the floor to sprint and slide into cover. Hold down on yourself to stand up, drag onto a robot to take a steady shot, then release to duck. Red on the floor means a tag is coming. Move.
 
 * Break in (40 seconds). Land three throws and reach the last two rows. The first lane beyond the starting line supplies a shield, a decoy on movement or a disc that bypasses armor. A late arrival costs core power.
 * Hold (50 seconds). Keep the core above zero. Switch off the captain to slow attacks, dodge a rusher by sliding, stop spotters before they reveal you and change angles to get past shields.
@@ -20,7 +20,9 @@ Practice uses ?practice and the scripted input exercise uses ?demo. Add ?board t
 ## Reproduce
 Run npm test for the controller and match checks, node trajectories.js --save to refit the current model and node proof.js for scripted matches. See BUILD.md for methodology and limitations.
 
-Left gives 35% faster throws. The middle path gets close to the core. Right earns 24 extra points per hit. Switch cover when MOVE appears. A flank catches stationary players even if they duck. In Clutch, the robots read your recent shots every ten seconds. Feed them three or more throws in a lane, then switch and land a hit after the read for a 150-point bait bonus.
+Left gives 35% faster throws. The middle path gets close to the core. Right earns 24 extra points per hit. A flank catches stationary players even if they duck.
+
+The robots learn which lane you throw from. The big eye over the back of the court turns to the lane they expect next. Throw from that lane and a robot may knock the disc away: "They knew!". Throw from another lane and it scores extra: "Fooled!". So the way to win is to show a habit, then break it.
 
 ## Behind the match
 

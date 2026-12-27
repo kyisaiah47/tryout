@@ -14,7 +14,7 @@ export function result(g) {
         score: g.score,
         won: g.won,
         surprises: g.surprise,
-        habit: g.shots === 0 ? 'No throws recorded' : g.long > 8 ? 'Long peeks' : lane == null ? 'No read' : ['Left lane', 'Middle lane', 'Right lane'][lane],
+        habit: g.shots === 0 ? 'None yet' : g.long > 8 ? 'Long peeks' : lane == null ? 'No read' : ['Left lane', 'Middle lane', 'Right lane'][lane],
         day: day()
     }
 }
@@ -59,6 +59,7 @@ export function take(g) {
         trapReady: g.trapReady,
         watch: g.watch,
         streak: g.streak,
+        clumsy: g.clumsy,
         hitAt: g.hitAt,
         started: g.started,
         done: g.done,

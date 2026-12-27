@@ -80,3 +80,27 @@ The initial booth logic run completed 54,000 steps at 60 Hz in 900 seconds after
 On the public game at kyisaiah47.dev/hackathons/tryout/ a browser script invoked the home and play handlers thirty times in a row, waiting one frame after each action. All thirty started in Break In with no hits, throws, points, reads, traps or end flag. The slowest pair took 67.6 ms. This bypasses the result countdown and is separate from waiting for thirty full matches. See tools/reset-check.js for the equivalent check.
 
 The finished arena ran for 900 seconds at a 1,600 pixel canvas width. In 30 half-minute windows the browser averaged 116.5 animation callbacks per second (lowest window 99.1, median 118.5). It finished 7 matches with 0 window errors. JavaScript heap snapshots ranged from 30.8 to 50.2 MB and ended at 31.5 MB. We captured the tab in segments. The longest callback gap was 1283 ms. There were visible stalls, so this cannot demonstrate a locked 60 fps. It also does not measure GPU memory. The log is in [browser-endurance.jsonl](evidence/browser-endurance.jsonl). The runner under tools reproduces the measurement on a fresh build.
+
+## The second rooftop
+Numbers above this line belong to earlier builds. The robots now dodge, bat away expected throws and punish repeats harder, so old and new win counts cannot be compared.
+
+`node proof.js` plays every style on 30 seeds twice, once with sharp aim and once with slower, less exact aim (called human there, but it is a script). Full table in [styles.txt](evidence/styles.txt). With the less exact aim:
+
+| Script | Wins of 30 |
+|---|---:|
+| Flank | 20 |
+| Answer each read | 19 |
+| Stay left, learning off | 18 |
+| Entry | 17 |
+| Precision | 15 |
+| Set a habit, then break it by the clock | 8 |
+| Stay left | 4 |
+| Switch once | 0 |
+
+Staying left wins 18 against robots that do not learn and 4 against robots that do. The only difference between those two rows is the learning. Switching once and never again is as bad as not switching. These are scripted matches and say nothing about how often visitors will win.
+
+`node visitors.js` is a harsher test with random waits and no dodging ([noisy.txt](evidence/noisy.txt)). There, every lane script lost all 30, with learning on or off, so it does not show an effect of learning. Entry won 30 at the smaller error and 5 at the larger.
+
+A full scripted match in the browser, clicking where a person would, ended at 20,206 points as a Playmaker with 96% of throws hitting and no page errors. Thirty clean resets in a row passed, the slowest in 36.6 ms. All 21 automated checks passed, also through WebStorm's reporter ([reporter.txt](evidence/reporter.txt)). WebStorm's formatter ran over the changed files.
+
+Four rounds of blind reads, including what failed, are in [LOOK.md](LOOK.md).

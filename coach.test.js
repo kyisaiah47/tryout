@@ -19,7 +19,7 @@ function match(seed, throws = true) {
         g.event = ''
         if (g.t > run) {
             const id = escape(g)
-            move(g, !g.claim && id > 8 ? g.pad === 4 ? 7 : 4 : id);
+            move(g, line.id === 'core' ? 10 : !g.claim && id > 8 ? g.pad === 4 ? 7 : 4 : id);
             run = g.t + 3.4
         }
         if (g.t > shot && throws) {
@@ -32,9 +32,9 @@ function match(seed, throws = true) {
     return {g, lines}
 }
 
-test('lessons arrive in order: throw, dodge, peek, core', () => {
+test('lessons arrive in order: throw, goal, dodge, core, peek', () => {
     const {lines} = match(4), ids = lines.map(l => l.id)
-    const order = ['throw', 'dodge', 'peek', 'core'].map(id => ids.indexOf(id))
+    const order = ['throw', 'goal', 'dodge', 'core', 'peek'].map(id => ids.indexOf(id))
     assert.ok(order[0] === 0 && order.every((v, i) => v >= 0 && (!i || v > order[i - 1])), ids.join(' '))
 })
 test('every instruction is short and stays long enough to read', () => {

@@ -1,133 +1,178 @@
 import * as T from 'three'
 
+const navy = 0x122741, cream = 0xfff5db, gold = 0xffc234, red = 0xff3315
+const {PI, sin, cos, sqrt} = Math
+
+// A feathered spot or a tapered shaft. Build once, independent of the DOM.
+function fade(column) {
+    const data = new Uint8Array(128 * 128 * 4).fill(255)
+    for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) {
+        const x = (i - 63.5) / 64, y = j / 127
+        const a = column ? (1 - Math.abs(x)) ** 2 * (1 - y) * Math.min(1, y * 10)
+            : Math.max(0, 1 - x * x - (2 * y - 1) ** 2) ** 2
+        data[(128 * j + i) * 4 + 3] = 255 * a
+    }
+    const map = new T.DataTexture(data, 128, 128)
+    map.magFilter = map.minFilter = T.LinearFilter
+    map.needsUpdate = true
+    return map
+}
+
 export function makeCore({s, group, mesh, soft, x, z}) {
-    const ink = 0x122741, cream = 0xfff5db, gold = 0xffc234
-    const root = group(s), head = group(root)
+    const root = group(s), ball = group(root)
     root.position.set(x, 0, z)
-    const drum = (parent, y, r, h, color, top = r) =>
-        mesh(parent, new T.CylinderGeometry(top, r, h, 32), color, 0, y, 0)
+    ball.position.y = 4.6
 
-    // Keep the pedestal behind the rounded nose of the adjacent cover.
-    const foot = group(root)
-    foot.position.z = -.48
-    foot.scale.z = .46
-    drum(foot, .1, 1.32, .2, ink, 1.26)
-    drum(foot, .26, 1.26, .12, cream, 1.14)
-    drum(foot, .36, 1.08, .08, gold)
-    drum(foot, 1, 1.07, 1.2, ink, .88)
-    drum(foot, .96, 1.02, .94, cream, .9)
-    drum(foot, 1.56, .88, .28, ink, 1.16)
-    // Flared shoulders carry the split shell above the foreground cover.
-    drum(head, 1.74, 1.16, .22, cream, 1.29)
-    drum(head, 1.88, 1.29, .08, ink, 1.26)
-    const belt = drum(head, 1.96, 1.23, .09, gold)
-    drum(head, 2.05, 1.26, .1, ink, 1.16)
-
-    // Revolve one continuous dome in two halves. Each flat cut becomes
-    // an exposed metal face as the petals unlock.
-    const profile = [[0,0],[1.08,0],[1.14,.07],[1.15,.24],[1.12,.52],
-        [1.04,.75],[.91,.94],[.72,1.09],[.49,1.19],[.25,1.24],[0,1.25]]
-    const shell = new T.LatheGeometry(profile.map(([r,h]) => new T.Vector2(r,h)), 32, 0, Math.PI)
-    const cut = new T.Shape()
-    for (const [r,h] of profile) cut.lineTo(r,h)
-    for (let i = profile.length - 2; i >= 0; i--) cut.lineTo(-profile[i][0],profile[i][1])
-    const face = new T.ExtrudeGeometry(cut, {depth: .032, bevelEnabled: false})
-    face.rotateY(-Math.PI / 2)
-    const jaws = []
-    for (const side of [-1, 1]) {
-        const jaw = group(head)
-        mesh(jaw, shell, cream, 0, 0, 0).material.roughness = .42
-        mesh(jaw, face, ink, 0, 0, 0).scale.set(1, .98, .98)
-        soft(jaw, .018, .44, 0, .085, .66, 1.45, ink, .04)
-        soft(jaw, -.007, .48, 0, .05, .44, 1.26, gold, .025)
-        jaws.push(jaw)
+    function drum(y, r, h, color, top = r) {
+        return mesh(root, new T.CylinderGeometry(top, r, h, 24), color, 0, y, 0)
     }
 
-    const rotor = group(head)
-    const orb = mesh(rotor, new T.SphereGeometry(.445, 28, 18), gold, 0, 0, 0)
-    orb.material.roughness = .3
-    const hoop = mesh(rotor, new T.TorusGeometry(.506, .043, 8, 36), ink, 0, 0, 0)
-    hoop.rotation.x = 1.15
-    const rim = mesh(rotor, new T.TorusGeometry(.545, .016, 5, 36), gold, 0, 0, 0, false)
-    rim.rotation.x = hoop.rotation.x
-
-    function light(parent, y, width, height, column = false) {
-        const el = document.createElement('canvas')
-        el.width = el.height = 256
-        const ctx = el.getContext('2d')
-        const fade = column ? ctx.createLinearGradient(128, 0, 256, 0)
-            : ctx.createRadialGradient(128, 128, 0, 128, 128, 128)
-        fade.addColorStop(0, '#fff')
-        fade.addColorStop(.5, column ? '#ffffffbf' : '#ffffff88')
-        fade.addColorStop(1, '#ffffff00')
-        ctx.fillStyle = fade
-        if (column) {
-            ctx.fillRect(128, 0, 128, 256)
-            ctx.translate(256, 0)
-            ctx.scale(-1, 1)
-            ctx.fillRect(128, 0, 128, 256)
-            ctx.globalCompositeOperation = 'destination-in'
-            const taper = ctx.createLinearGradient(0, 0, 0, 256)
-            taper.addColorStop(0, '#ffffff00')
-            taper.addColorStop(.93, '#fff')
-            taper.addColorStop(.98, '#fff')
-            taper.addColorStop(1, '#ffffff00')
-            ctx.fillStyle = taper
+    drum(.1, .97, .2, navy, .93)
+    drum(.29, .91, .18, cream, .74)
+    const trim = drum(.435, .69, .11, gold)
+    drum(.66, .59, .34, navy, .29)
+    drum(2.02, .235, 2.46, navy)
+    soft(root, 0, 2, .22, .135, 2.2, .06, cream, .03)
+    for (const y of [.88, 3.1]) drum(y, .298, .15, cream)
+    drum(3.315, .26, .21, navy, .89)
+    const lip = drum(3.45, .89, .08, gold)
+    const shell = group(ball), clamps = group(ball), petals = [], locks = []
+    mesh(shell, new T.SphereGeometry(1.21, 28, 16), navy, 0, 0, 0)
+    for (const side of [-1, 1]) {
+        const half = new T.SphereGeometry(1.25, 16, 18, -PI / 2, PI)
+        const petal = mesh(ball, half, cream, side * .045, 0, 0)
+        petal.scale.x = -side
+        petal.material.side = T.DoubleSide
+        petals.push(petal)
+    }
+    // Split cuffs meet at the front. Each pair pulls apart independently.
+    for (let i = 0; i < 3; i++) {
+        const y = (1 - i) * .676, r = sqrt(1.37 ** 2 - y * y)
+        for (const side of [-1, 1]) {
+            const jaw = group(clamps)
+            jaw.scale.x = side
+            jaw.position.y = y
+            const band = mesh(jaw, new T.CylinderGeometry(r - y * .135, r + y * .135, .32, 16, 1, true, 0, PI),
+                navy, 0, 0, 0)
+            band.material.side = T.DoubleSide
+            soft(jaw, .227, 0, r, .47, .49, .25, navy, .085)
+            const latch = soft(jaw, .219, 0, r + .119, .375, .299, .107, cream, .05)
+            locks.push({jaw, side, band, latch})
         }
-        ctx.fillRect(0, 0, 256, 256)
-        const plane = mesh(parent, new T.PlaneGeometry(width, height), gold, 0, y, 0, false)
-        Object.assign(plane.material, {transparent: true, depthWrite: false, map: new T.CanvasTexture(el)})
+    }
+
+    const globe = group(ball), meter = group(globe), bands = []
+    const sun = mesh(globe, new T.SphereGeometry(1.15, 32, 20), gold, 0, 0, 0)
+    mesh(meter, new T.SphereGeometry(1.126, 32, 20), navy, 0, 0, 0, false)
+    // Equal projected heights with recessed navy seams. Tip towards the camera.
+    meter.rotation.x = -.137
+    for (let i = 0; i < 5; i++) {
+        const hi = Math.acos(i === 4 ? 1 : -.6 + i * .4 - .04)
+        const lo = Math.acos(i === 0 ? -1 : -1 + i * .4 + .04)
+        bands.push(mesh(meter, new T.SphereGeometry(1.158, 32, 6, 0, 2 * PI, hi, lo - hi), gold, 0, 0, 0))
+    }
+    const cracks = [group(globe), group(globe)]
+
+    function fracture(layer, path) {
+        const points = path.map(([x, y]) => new T.Vector3(x, y, sqrt(1.18 ** 2 - x * x - y * y)))
+        const curve = new T.CurvePath()
+        for (let i = 1; i < points.length; i++) curve.add(new T.LineCurve3(points[i - 1], points[i]))
+        mesh(cracks[layer], new T.TubeGeometry(curve, 28, .045, 5), 0x170f22, 0, 0, 0, false)
+    }
+
+    fracture(0, [[-.55, 1], [-.47, .61], [-.16, .42], [-.36, .06], [.05, -.29], [-.14, -.77]])
+    fracture(0, [[-.36, .06], [-.72, -.01], [-1.09, -.37]])
+    fracture(1, [[1.09, .31], [.69, .16], [.51, .36], [.05, -.29], [.52, -.45], [.61, -.93]])
+    fracture(1, [[.51, .36], [.36, .64], [.49, 1.02]])
+
+    const spot = fade(false)
+
+    function veil(y, w, h, color, map = spot) {
+        const plane = mesh(ball, new T.PlaneGeometry(w, h), color, 0, y, 0, false)
+        Object.assign(plane.material, {map, transparent: true, depthWrite: false})
         return plane
     }
-    const pool = light(root, .035, 9, 9)
-    pool.rotation.x = -Math.PI / 2
-    const halo = light(head, 0, 3.6, 3.6)
-    halo.position.z = .64
-    const beam = light(head, 0, 2.9, 6.2, true)
-    const hot = new T.Color(gold), cold = new T.Color(0xff3315)
-    const smooth = T.MathUtils.smoothstep
-    let previous, start, from = 0, lift = 0, angle = 0, speed = 0
 
-    function update(t, dt, {state, power, shake}) {
-        const open = state === 'open', locked = state === 'locked'
-        const charge = open ? 1 : state === 'held' ? power / 100 : 0
-        if (state !== previous) {
-            start = t
-            from = lift
-            previous = state
+    const halo = veil(0, 4.8, 4.8, gold)
+    const beam = veil(2.55, 2.2, 4.3, gold, fade(true))
+    const flash = veil(0, 4.9, 4.9, red)
+    flash.position.z = 1.74
+    flash.renderOrder = 2
+    const smoke = Array.from({length: 10}, () => veil(0, .52, .74, 0x334153))
+    const sparks = Array.from({length: 12}, (_, i) =>
+        mesh(ball, new T.OctahedronGeometry(.068), i % 2 ? gold : red, 0, 0, 0, false))
+    const hot = new T.Color(gold), cold = new T.Color(red), tint = new T.Color()
+
+    function update(t, dt, {state, power = 100, hits = 0, shake = -1}) {
+        const locked = state === 'locked', open = state === 'open', lost = state === 'lost'
+        const q = lost ? 0 : open ? 1 : T.MathUtils.clamp(power / 100, 0, 1)
+        const dying = state === 'held' && q < .3
+        const pulse = dying ? .64 + .23 * sin(51 * t) + .13 * cos(87 * t) : .95 + .05 * sin(t * 4)
+        const hit = shake >= 0 && shake < .3 ? 1 - shake / .3 : 0
+        ball.position.x = .25 * hit * hit * cos(53 * shake)
+        flash.visible = hit > 0
+        flash.material.opacity = hit
+        shell.visible = clamps.visible = locked
+        for (let i = 0; i < locks.length; i++) {
+            const {jaw, side, band, latch} = locks[i]
+            const released = i < hits * 2
+            jaw.position.x = released ? side * .35 : 0
+            jaw.rotation.z = released ? side * .18 : 0
+            band.material.color.setHex(released ? gold : navy)
+            latch.material.color.setHex(released ? gold : cream)
+            latch.material.emissive.setHex(released ? 0xff9400 : 0)
         }
-        const age = t - start
-        lift = from + ((locked ? 0 : 1) - from) * smooth(age, 0, .72)
-        const spread = smooth(lift, 0, .8)
-        const rise = smooth(lift, .28, 1)
-        const breath = .5 + .5 * Math.sin(t * 1.65)
-        const hit = shake >= 0 && shake < .28 ? (1 - shake / .28) ** 2 : 0
-        head.position.x = hit ? .057 * hit * Math.sin(54 * shake) : 0
         for (let i = 0; i < 2; i++) {
-            const side = i * 2 - 1
-            const jaw = jaws[i]
-            jaw.scale.x = side * (1 - .54 * spread)
-            jaw.position.set(side * (.032 + .668 * spread), 2.09 - .17 * rise, 0)
-            jaw.rotation.z = -side * spread * .09
+            const petal = petals[i], side = i * 2 - 1
+            petal.position.set(side * (locked ? .045 : .51), locked ? 0 : -1, 0)
+            petal.rotation.z = locked ? 0 : -side * 1.23
+            petal.scale.set(-side * (locked ? 1 : .23), locked ? 1 : .73, locked ? 1 : .71)
+            petal.material.color.setHex(lost ? 0x808995 : cream)
         }
-        rotor.position.y = 2.43 + rise * (-.08 + .345 * charge + .035 * breath * charge)
-        rotor.scale.setScalar(.52 + .81 * rise)
-        speed = lift * (open ? 1.5 : 2.15 * charge)
-        angle += speed * dt
-        rotor.rotation.y = angle
-        const color = belt.material.color.copy(cold).lerp(hot, locked ? 1 : charge)
-        belt.material.emissive.copy(color).multiplyScalar(.14 + .48 * breath + charge)
-        orb.material.color.copy(color)
-        orb.material.emissive.copy(color).multiplyScalar(.48 + charge * 1.4)
-        rim.material.color.copy(color)
-        halo.position.y = rotor.position.y
-        halo.material.color.copy(color)
-        halo.material.opacity = rise * (.32 + .37 * charge)
-        pool.material.color.copy(color)
-        pool.material.opacity = .16 + .08 * breath + .63 * charge * rise
-        beam.visible = open
-        beam.position.y = rotor.position.y + 3.1
-        beam.material.opacity = .78 * rise
+        globe.visible = !locked
+        globe.scale.setScalar(open ? 1 : .65 + .35 * q)
+        sun.visible = open || lost
+        meter.visible = !sun.visible
+        sun.material.color.setHex(lost ? 0x808995 : gold)
+        sun.material.emissive.setHex(lost ? 0 : 0xffa800)
+        sun.material.emissiveIntensity = pulse
+        tint.copy(cold).lerp(hot, T.MathUtils.smoothstep(q, .21, .84))
+        lip.material.color.setHex(lost ? 0x687381 : gold)
+        trim.material.color.copy(lip.material.color)
+        for (let i = 0; i < 5; i++) {
+            const m = bands[i].material
+            if (i < Math.ceil(q * 5)) {
+                m.color.copy(tint)
+                m.emissive.copy(tint).multiplyScalar(pulse * .7)
+            } else {
+                m.color.setHex(0x384354)
+                m.emissive.setHex(0)
+            }
+        }
+        cracks[0].visible = q < .6
+        cracks[1].visible = q < .3
+        halo.visible = !locked && !lost
+        halo.material.color.copy(tint)
+        halo.material.opacity = .94 * pulse
+        halo.scale.setScalar(globe.scale.x)
+        beam.visible = false
+        beam.material.opacity = pulse
+        for (let i = 0; i < sparks.length; i++) {
+            const p = sparks[i], a = i * 2.4, u = (t * 2.2 + i * .317) % 1
+            p.visible = dying
+            p.position.set((.8 + u) * cos(a), (.8 + u) * sin(a) - u * u * .43, .38)
+            p.scale.set(1 - u, 3 * (1 - u), 1 - u)
+            p.rotation.z = a - PI / 2
+        }
+        for (let i = 0; i < smoke.length; i++) {
+            const p = smoke[i], u = (t * .64 + i * .1) % 1
+            p.visible = lost
+            p.position.set(.15 * sin(8 * u - 2 * t) + u * .28, .68 + u * .8, 0)
+            p.scale.setScalar(.67 + u)
+            p.material.opacity = .66 * (1 - u)
+        }
     }
-    return {update, root}
+
+    update(0, 0, {state: 'locked'})
+    return {root, ball, update}
 }

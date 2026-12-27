@@ -92,6 +92,15 @@ export function guarded(g, b) {
     return (g.hits > 0 || g.stage > 0) && g.t > 2 && b.kind === 'Shield' && g.gear !== 'Bounce' && Math.abs(g.x - b.x) < 3.6 && g.t % 4 < 3
 }
 
+/** What the robots have noticed so far. Shown on the court. It never changes the match itself. */
+export function habit(g) {
+    if (g.stage === 2) return {lane: g.watch ?? 1, sure: 1}
+    const h = (g.history || []).slice(-10)
+    if (h.length < 2) return {lane: 1, sure: 0}
+    const lane = mode(h), share = h.filter(x => x === lane).length / h.length
+    return {lane, sure: clamp((share - .3) / .5, 0, 1) * Math.min(1, h.length / 4)}
+}
+
 const tell = g => (g.bluffRead ? 'They know your trick • Watching ' : 'They watch ') + ['left', 'middle', 'right'][g.watch] + (g.long > 8 ? ' • Keep peeks short' : ' • Change lanes')
 const mode = h => [0, 1, 2].map(i => h.filter(x => x === i).length).reduce((best, n, i, all) => n > all[best] ? i : best, 0)
 

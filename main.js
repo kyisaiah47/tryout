@@ -4,13 +4,16 @@ import {attacking, coach, watching} from './coach.js'
 import {makeCore} from './core3d.js'
 import {decor} from './court.js'
 import {makeHud} from './hud.js'
-import {init, guarded} from './match.js'
+import {init, guarded, habit} from './match.js'
 import {kit} from './kit.js'
+import {makeProps} from './props.js'
+import {makePennant, makeRoll, makeSign, makeWords} from './sign.js'
+import {makeWatch} from './watch.js'
 import * as T from 'three'
 import {settings, pads, start, move, fire, tick, clamp} from './rules'
 
 const $ = x => document.querySelector(x), canvas = $('canvas'), r = new T.WebGLRenderer({canvas, antialias: true}),
-    s = new T.Scene(), c = new T.PerspectiveCamera(44, 16 / 9, .1, 160)
+    s = new T.Scene(), c = new T.PerspectiveCamera(48, 16 / 9, .1, 160)
 r.setSize(1600, 900, false);
 r.shadowMap.enabled = true;
 r.shadowMap.type = T.PCFShadowMap
@@ -76,7 +79,8 @@ function robot() {
 }
 
 const gear = kit({T, soft, mesh, group, oval, ring})
-const bots = Array.from({length: 4}, robot), dressed = bots.map(a => gear.dress(a)), discs = Array.from({length: 6}, () => {
+const bots = Array.from({length: 4}, robot), dressed = bots.map(a => gear.dress(a)),
+    discs = Array.from({length: 6}, () => {
         const d = ring(s, 0, 0, 0, .56, 0xffff91);
         mesh(d, new T.CircleGeometry(.49, 28), 0xffae00, 0, 0, 0, false).material.side = T.DoubleSide;
         return d
@@ -86,28 +90,12 @@ const practice = location.search.includes('practice'), demoMode = location.searc
 if (!practice) $('details').hidden = true
 let g = start()
 if (!practice) init(g, Math.floor(Math.random() * 900) + 1)
-const coreAt = {x: 0, z: -6}
+// The core stands behind the back wall, above the robots that guard it, so nothing can hide it.
+const coreAt = {x: 0, z: -15.4}, BALL = 5.35
 const core = practice ? null : makeCore({s, group, mesh, soft, ...coreAt})
-// Clutch paints the lane the robots are watching.
-const watched = mesh(s, new T.PlaneGeometry(6.3, 15), 0xffffff, 0, .035, -1.6, false)
-watched.visible = false
-watched.rotation.x = -Math.PI / 2
-{
-    const tile = document.createElement('canvas'), ink = tile.getContext('2d')
-    tile.width = tile.height = 128
-    ink.fillStyle = '#d9341066'
-    ink.fillRect(0, 0, 128, 128)
-    ink.fillStyle = '#d93410'
-    for (const x of [-128, 0, 128]) {
-        ink.beginPath()
-        for (const [a, b] of [[x, 128], [x + 128, 0], [x + 192, 0], [x + 64, 128]]) ink.lineTo(a, b)
-        ink.fill()
-    }
-    const map = new T.CanvasTexture(tile)
-    map.wrapS = map.wrapT = T.RepeatWrapping
-    map.repeat.set(4, 9.5)
-    map.colorSpace = T.SRGBColorSpace
-    Object.assign(watched.material, {map, transparent: true, opacity: .62, depthWrite: false})
+if (core) {
+    core.root.scale.setScalar(1.25)
+    core.root.position.y = BALL - 4.6 * 1.25
 }
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const beam = bots.map(() => mesh(s, new T.CylinderGeometry(.035, .035, 1, 6), red, 0, 0, 0, false))
@@ -129,7 +117,28 @@ function aimBeam(m, b) {
     m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), q.sub(p).normalize())
 }
 
-const hud = makeHud()
+const sign = makeSign({T, group, mesh, soft}), words = makeWords({T, s})
+const pennant = makePennant({T, group, mesh}), props = makeProps({T, s, mesh, soft, group, oval, ring})
+const watch = makeWatch({T, s, mesh, soft, group, oval, ring})
+const worn = [0, 1, 2].map(kind => props.worn(kind, hero.root))
+let fontsReady = 0, showing = ''
+const hud = makeHud({sign, words, core: coreAt, say: $('#line')})
+document.fonts?.load('400 40px Lilita').then(() => {
+    sign.refresh();
+    fontsReady = 1
+})
+// A beam of light joins the open core to the ring that takes it.
+const shaft = mesh(s, new T.CylinderGeometry(.32, .95, 1, 20, 1, true), 0xffc234, 0, 0, 0, false)
+Object.assign(shaft.material, {transparent: true, depthWrite: false, side: T.DoubleSide, fog: false})
+{
+    const from = new T.Vector3(coreAt.x, BALL, coreAt.z), to = new T.Vector3(pads[10].x, .1, pads[10].z + .33)
+    shaft.position.copy(from).lerp(to, .5)
+    shaft.scale.y = from.distanceTo(to)
+    shaft.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), from.sub(to).normalize())
+    shaft.visible = false
+}
+const GEAR = ['Shield', 'Decoy', 'Bounce'], CAMERA = {y: 7.4, z: 14.4, look: 2.7}
+let landed = null, ended = 0
 document.body.classList.toggle('free', practice)
 for (let [key, min, max, step] of [['throwSpeed', 20, 90, 1], ['sprint', 7, 25, 1], ['slide', .08, .42, .01], ['peek', .05, .4, .01]]) {
     let l = document.createElement('label');
@@ -143,6 +152,7 @@ for (let [key, min, max, step] of [['throwSpeed', 20, 90, 1], ['sprint', 7, 25, 
 
 const board = location.search.includes('board'), live = !practice && !demoMode && !board
 const $id = id => document.getElementById(id)
+const roll = board ? makeRoll({T, group, mesh, camera: c}) : null
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('tryout-1') : null
 let crowd = [], latest, clip = [], best = [], mark = 0, lastFrame = -1, lastPacket = 0, until = 0, ctx, current,
     idle = live, ending = 0, opened = 0, hover = null, settled = 0
@@ -152,23 +162,8 @@ try {
 } catch {
 }
 
-function scores() {
-    $id('ranking').replaceChildren()
-    crowd.forEach((x, i) => {
-        const li = document.createElement('li');
-        for (const text of [(i + 1) + '  ' + x.name, x.score]) {
-            const cell = document.createElement('span');
-            cell.textContent = text;
-            li.append(cell)
-        }
-        $id('ranking').append(li)
-    })
-    if (!crowd.length) $id('ranking').textContent = 'Set the first score'
-}
-
 function publish() {
     crowd = rank(crowd, current);
-    scores()
     try {
         localStorage.setItem('court-top', JSON.stringify(crowd))
     } catch {
@@ -195,15 +190,14 @@ function reset(attract) {
     hud.clear()
     $id('intro').hidden = !idle;
     $id('card').hidden = true;
-    $id('nick').selectedIndex = 0
+    $id('nick').textContent = names[0];
+    ended = 0;
+    landed = null
 }
 
 if (channel) channel.onmessage = ({data}) => {
     if (board) {
-        if (data.crowd) {
-            crowd = data.crowd;
-            scores()
-        }
+        if (data.crowd) crowd = data.crowd
         if (data.live) {
             if (data.live.t < .5) {
                 until = 0;
@@ -219,33 +213,36 @@ if (channel) channel.onmessage = ({data}) => {
     } else if (live && data.request) channel.postMessage({crowd, replay: best})
 }
 if (board) {
-    document.body.classList.add('wall');
-    scores();
+    // The court moves left to make room for the hanging list.
+    s.add(c);
+    c.setViewOffset(1600, 900, 185, 0, 1600, 900);
     channel?.postMessage({request: true})
 }
 if (live) {
     $id('intro').hidden = false
     $id('play').onclick = () => reset(false)
     $id('wall').onclick = () => window.open('?board', 'tryoutRanking', 'popup,width=1200,height=740')
+    const hush = on => {
+        $id('sound').classList.toggle('live', on);
+        $id('sound').setAttribute('aria-pressed', on)
+    }
     $id('sound').onclick = async () => {
         if (!ctx) ctx = new AudioContext(); else if (ctx.state === 'running') {
             await ctx.suspend();
-            $id('sound').textContent = 'Sound off';
+            hush(false);
             return
         }
         await ctx.resume();
         tone(ctx, 440, 880);
-        $id('sound').textContent = 'Sound on'
+        hush(true)
     }
-    names.forEach(x => $id('nick').add(new Option(x, x)))
-    $id('nick').onpointerdown = () => {
+    // One tap turns the name tag over to the next name. Nobody types at a booth.
+    $id('nick').onclick = () => {
+        if (!current) return
         ending = performance.now() + STAY
-    }
-    $id('nick').onchange = e => {
-        if (current) {
-            current.name = e.target.value;
-            publish()
-        }
+        current.name = names[(names.indexOf(current.name) + 1) % names.length]
+        $id('nick').textContent = current.name
+        publish()
     }
     $id('again').onclick = () => performance.now() > settled && reset(false)
     $id('home').onclick = () => performance.now() > settled && reset(true)
@@ -278,21 +275,19 @@ const reasons = {
 
 function showCard() {
     $id('card').hidden = false
-    $id('outcome').textContent = g.won ? 'You held the core. You are the' : g.core <= 0 ? 'The core went dark. You are the' : 'Time ran out. You are the'
-    $id('role').textContent = g.shots ? current.role : 'Warm up'
-    $id('final').textContent = g.score
-    $id('why').textContent = g.shots ? reasons[current.role] : 'Click a robot to throw. That is all you need to start.'
-    $id('stats').replaceChildren(...[
-        [current.accuracy + '%', 'Throws that hit'],
-        [current.median === null ? '–' : (current.median / 1000).toFixed(1) + ' s', 'Time to hit'],
-        [current.surprises, 'Surprise hits'],
-        [current.habit, 'Habit they caught']
-    ].map(([value, label]) => {
-        const cell = document.createElement('div'), big = document.createElement('b')
-        big.textContent = value;
-        cell.append(big, label);
-        return cell
-    }))
+    pennant.paint({
+        lead: !g.shots ? 'Everyone starts with a' : g.won ? 'You held the core. You are the' : g.core <= 0 ? 'The core went dark. You are the' : 'Time ran out. You are the',
+        role: g.shots ? current.role : 'Warm-up',
+        why: g.shots ? reasons[current.role] : 'Click a robot to throw. That is all you need to start.',
+        score: g.score,
+        stats: [
+            [current.accuracy + '%', 'throws that hit'],
+            [current.median === null ? '–' : (current.median / 1000).toFixed(1) + ' s', 'reaction time'],
+            [String(current.surprises), 'surprise hits'],
+            [current.habit, 'habit they spotted']
+        ],
+        note: 'Just for fun, not a scientific test'
+    })
 }
 
 function booth(ms, frameTime) {
@@ -300,10 +295,10 @@ function booth(ms, frameTime) {
         if (best.length && (until === -1 || (ms - lastPacket > 12000 && ms - until > 16000))) until = ms + best.length * 85
         if (ms < until) {
             g = best[Math.max(0, best.length - Math.ceil((until - ms) / 85))];
-            $id('feed').textContent = 'Best move • Replay'
+            showing = 'Best throw, again'
         } else if (latest && ms - lastPacket < 1100) {
             g = latest;
-            $id('feed').textContent = 'Live court'
+            showing = 'Playing now  ' + g.score
         } else {
             if (!g.preview) {
                 g = start();
@@ -311,12 +306,11 @@ function booth(ms, frameTime) {
             }
             attract();
             tick(g, frameTime);
-            $id('feed').textContent = 'Exhibition'
+            showing = 'Press Play to join'
         }
-        if (crowd[0] && crowd[0].day !== day()) {
-            crowd = [];
-            scores()
-        }
+        if (crowd[0] && crowd[0].day !== day()) crowd = []
+        roll.paint(crowd, showing, fontsReady)
+        roll.update(ms / 1000, calm)
         return
     }
     if (!live) return
@@ -347,7 +341,7 @@ function booth(ms, frameTime) {
         channel?.postMessage({replay: best})
         if (ctx?.state === 'running') tone(ctx, 330, g.won ? 1320 : 165, .48)
     }
-    if (ending) $id('left').style.transform = `scaleX(${clamp((ending - ms) / STAY, 0, 1)})`
+    if (ending) $id('ring').style.setProperty('--left', clamp((ending - ms) / STAY, 0, 1).toFixed(3))
     if (ending && ms >= ending || !idle && !g.started && ms - opened > WAIT) reset(true)
 }
 
@@ -363,7 +357,7 @@ function pick(u, v) {
         return Math.hypot((a - u) * 1.778, b - v)
     }
     const open = !practice && !g.claim && g.hits >= 3
-    if (open && Math.min(dist(coreAt.x, 1.4, coreAt.z), dist(coreAt.x, .4, coreAt.z), dist(pads[10].x, .62, pads[10].z)) < .093) return {core: true, pad: 10}
+    if (open && dist(coreAt.x, BALL, coreAt.z) < .1) return {core: true, pad: 10}
     const up = g.bots.filter(b => b.dead <= g.t)
     let id = -1, near = .079;
     pads.forEach((p, i) => {
@@ -379,7 +373,12 @@ function pick(u, v) {
     const [tx, ty] = screen(b.x, 1.93, b.z)
     let dx = (u - tx) / (screen(b.x + 1, 1.93, b.z)[0] - tx)
     if (g.hits < 3 && Math.abs(dx) < 1.7) dx *= .34
-    return {bot: g.bots.indexOf(b), x: b.x + dx, z: b.z + (Math.abs(ty - v) > .085 ? 4 : 0), near: dist(b.x, 1.93, b.z) < .11}
+    return {
+        bot: g.bots.indexOf(b),
+        x: b.x + dx,
+        z: b.z + (Math.abs(ty - v) > .085 ? 4 : 0),
+        near: dist(b.x, 1.93, b.z) < .11
+    }
 }
 
 const spot = e => {
@@ -414,28 +413,41 @@ canvas.onpointermove = e => {
 canvas.onpointerleave = () => hover = null
 let last = 0, slowFrames = 0, reduced = false
 
-/** Everything the player reads, plus the marks that point at the thing it names. */
+/** Paints the scoreboard and moves the marks that point at the thing it names. */
 function guide(t, dt) {
     const show = !idle && !g.done
     document.body.classList.toggle('start', idle)
-    document.body.classList.toggle('over', live && !!g.done && !idle)
     const line = board ? watching(g) : show ? coach(g) : {}
+    for (const d of g.discs) landed = {x: d.x, z: d.z}
     if (show || board) {
-        hud.plate(g, line)
-        hud.stake(g)
-        hud.score(g)
+        hud.board(g, line)
         // A blocked throw is only news while cover is still new.
-        if (g.event && (g.event !== 'BLOCKED' || g.stage === 0)) hud.impact(g.event, g.score, t)
-    }
+        if (g.event && !board && (g.event !== 'BLOCKED' || g.stage === 0)) hud.impact(g, landed)
+    } else sign.paint({title: true, text: 'The robots learn your habits. <b>Can you fool them?</b>'})
+    sign.update(t, !show && !board ? 'title' : line.urgent ? 'urgent' : line.win ? 'win' : '')
     g.event = ''
-    hud.fade(t)
+    words.update(t, c, calm)
+    if (g.done) words.clear()
 
-    const [above, tone] = line.core ? [[coreAt.x, 3.6, coreAt.z], '#ffc83d']
-        : line.bot >= 0 && g.bots[line.bot]?.dead <= t ? [[g.bots[line.bot].x, guarded(g, g.bots[line.bot]) || attacking(g, g.bots[line.bot]) ? 4.3 : 3.4, g.bots[line.bot].z], '#fffaf0']
-            : line.pad >= 0 ? [[pads[line.pad].x, 1.35, pads[line.pad].z], line.urgent ? '#ff5a36' : '#4df5d5']
-                : line.self && !g.move ? [[pads[g.pad].x, .35, pads[g.pad].z + .7], '#4df5d5'] : []
-    hud.point(show && !board && above ? screen(...above) : null, tone)
-    hud.gadgets(line.gadgets && [3, 4, 5].map(i => screen(pads[i].x, 1.75, pads[i].z)))
+    // One arrow, on the thing the board is talking about.
+    const b = g.bots[line.bot], [above, color] = line.id === 'goal' ? [[coreAt.x - 3.1, BALL, coreAt.z], 0xffc234]
+        : line.id === 'core' ? [[pads[10].x, .5, pads[10].z + .33], 0xffc234]
+            : b?.dead <= t ? [[b.x, b.kind === 'Spotter' || b.kind === 'Captain' ? 4.9 : 3.3, b.z + .3], 0xffc234]
+                : line.pad >= 0 ? [[pads[line.pad].x, .5, pads[line.pad].z + .33], line.urgent ? 0xff5a36 : 0x4df5d5]
+                    : line.self && !g.move ? [[g.x, 2.3, g.z], 0x4df5d5] : []
+    props.pointer.visible = show && !board && !!above
+    if (above) {
+        props.pointer.position.set(above[0], above[1] + (calm ? 0 : .3 * Math.abs(Math.sin(t * 5))), above[2]);
+        props.pointer.color(color)
+        // Beside the core it points sideways, so it never covers the board.
+        props.pointer.rotation.z = line.id === 'goal' ? Math.PI / 2 : 0
+    }
+    props.gadgets.forEach((m, i) => {
+        m.visible = show && !!line.gadgets
+        m.position.set(pads[i + 3].x, 1.75, pads[i + 3].z - .7);
+        m.spin(t)
+    })
+    worn.forEach((m, i) => m.visible = g.gear === GEAR[i] && !idle)
 
     // Circles stay quiet until moving is the thing to do.
     const over = hover && show ? pick(...hover) : {}
@@ -443,22 +455,35 @@ function guide(t, dt) {
     // Before the first hit, show faintly where you can go. After that, only when it matters.
     const first = g.t < 8 && !g.hits
     covers.forEach((m, i) => {
-        const here = i === g.pad && !g.move, called = i === line.pad || line.gadgets && i > 2 && i < 6
-        const loud = called || over.pad === i || g.move?.id === i || line.id === 'dodge' || line.id === 'move' || line.id === 'switch' && pads[i].lane !== g.watch
+        const here = i === g.pad && !g.move,
+            called = i === line.pad || line.id === 'core' && i === 10 || line.gadgets && i > 2 && i < 6
+        // Never invite the player onto the red lane.
+        const loud = called || over.pad === i || g.move?.id === i || line.id === 'dodge' || line.id === 'move' && !(g.stage === 2 && pads[i].lane === g.watch) || line.id === 'switch' && pads[i].lane !== g.watch
         m.material.transparent = true
-        m.material.color.setHex(here ? g.warning ? red : white : teal)
+        const gold = line.id === 'core' && i === 10
+        m.material.color.setHex(here ? g.warning ? red : white : gold ? 0xffc234 : teal)
+        // The gold ring sits behind the barrel, so it draws on top of it.
+        m.material.depthTest = !gold
+        m.renderOrder = gold ? 5 : 0
         m.material.opacity = here || loud ? 1 : first ? .3 : 0
-        m.scale.setScalar(called && !calm ? 1.12 + .12 * Math.sin(t * 9) : over.pad === i ? 1.12 : 1)
+        m.scale.setScalar(called && !calm ? (gold ? 1.6 : 1.12) + .12 * Math.sin(t * 9) : gold ? 1.6 : over.pad === i ? 1.12 : 1)
     })
 
-    // Once captured, the core makes room for the robots behind it.
-    core.root.scale.setScalar(T.MathUtils.damp(core.root.scale.x, g.claim ? .72 : .85, 5, dt))
-    core.root.position.y = T.MathUtils.damp(core.root.position.y, g.claim ? .75 : 0, 5, dt)
-    watched.visible = g.stage === 2 && !g.done
-    watched.position.x = (g.watch - 1) * 6.6
+    shaft.visible = show && line.id === 'core'
+    if (shaft.visible) shaft.material.opacity = calm ? .34 : .3 + .08 * Math.sin(t * 6)
+    const seen = habit(g), left = (g.rewardUntil || 0) - t
+    watch.update(t, dt, {
+        look: g.x,
+        lane: seen.lane,
+        sure: g.done || !g.stage && live && !idle && !g.coach?.eyed ? 0 : seen.sure,
+        locked: g.stage === 2 && !g.done,
+        fooled: left > 0 && left <= 1.5 ? 1 - left / 1.5 : 0,
+        bots: g.bots.map(b => ({x: b.x, z: b.z, up: b.dead <= t && !g.done}))
+    })
     core.update(t, dt, {
         state: g.stage && g.core <= 0 ? 'lost' : g.claim ? 'held' : g.hits >= 3 ? 'open' : 'locked',
         power: g.core,
+        hits: Math.min(3, g.hits),
         shake: g.claim && g.hitAt ? t - g.hitAt : -1
     })
     document.body.classList.toggle('hurt', show && t - g.hitAt < .45)
@@ -488,8 +513,11 @@ function draw(ms) {
         if (ctx?.state === "running" && !idle) tone(ctx, 570, 1110)
     }
     let kick = !calm && age < .2 ? Math.cos(age * 25) * (.2 - age) : 0
-    c.position.set(g.x * .18, 6.95 + kick * .5, 13.4 + g.z * .18 + kick)
-    c.lookAt(g.x * .18, .87, -2.2 + g.z * .12)
+    // At the end the camera walks up to the player, and the result drops in beside them.
+    ended = live && g.done && !idle ? T.MathUtils.damp(ended, 1, calm ? 60 : 4, dt) : 0
+    const mix = (a, b) => a + (b - a) * ended, side = g.x - 2.25
+    c.position.set(mix(g.x * .18, side), mix(CAMERA.y + kick * .5, 4.3), mix(CAMERA.z + .7 + kick, g.z + 9))
+    c.lookAt(mix(g.x * .18, side), mix(CAMERA.look, 2.95), mix(-1.7, g.z))
     c.updateMatrixWorld()
     hero.root.position.set(g.x, 0, g.z)
     if (t < thrownAt) thrownAt = -9
@@ -520,7 +548,6 @@ function draw(ms) {
     bots.forEach((a, i) => {
         let b = g.bots[i];
         a.visible = !!b && b.dead <= t;
-        if (!a.visible) hud.robot(i, null, {})
         beam[i].visible = !!b && a.visible && b.next - t < .65 && !g.done
         if (beam[i].visible) aimBeam(beam[i], b)
         incoming[i].visible = beam[i].visible
@@ -528,32 +555,38 @@ function draw(ms) {
             let f = clamp((b.next - t) / .65, 0, 1);
             incoming[i].position.set(g.x + (b.x - g.x) * f, 1 + f + .72 * Math.sin(f * Math.PI), g.z + (b.z - g.z) * f)
         }
-        a.scale.setScalar(1.31)
+        a.scale.setScalar(1.2)
         a.rotation.y = 0
         if (!a.visible) {
-            if (b && t - b.impact < .44 && !g.done) {
+            if (b && t - b.impact < .34 && !g.done) {
                 let f = (t - b.impact) / .44;
                 a.visible = true;
                 a.rotation.y = f * 6;
                 a.rotation.z = f * 4;
-                a.scale.setScalar(1.31 * (1 - f));
+                a.scale.setScalar(1.2 * (1 - f));
                 a.position.set(b.x, 2 * Math.sin(f * Math.PI), b.z - 3 * f)
             }
             return
         }
         a.children[0].material.color.setHex(({Spotter: 0xff8524, Captain: 0x944ae0, Shield: 0x4288ff})[b.kind] || red)
         a.rotation.z = Math.sin(4 * t + i) * .09
-        a.rotation.y = -.24 * Math.sin(t * 1.1 + i)
-        for (const j of [4, 8]) a.children[j].rotation.z = (j === 4 ? -1 : 1) * (.32 + .32 * Math.sin(t * 6 + i))
-        for (const j of [3, 7]) a.children[j].scale.y = b.next - t < .65 ? .39 : 1
         a.position.set(b.x, .22 + .1 * Math.sin(t * 5 + i), b.z);
         const attack = !g.done && attacking(g, b)
-        dressed[i].show(b.kind, {guarding: !practice && guarded(g, b), charge: attack ? clamp(1 - (b.next - t) / .65, 0, 1) : 0, t})
-        hud.robot(i, g.done || idle ? null : screen(b.x, 3.3, b.z), {
-            attack, guarded: !practice && guarded(g, b), charges: g.stage === 2 ? b.hp : 0
+        const seen = habit(g), hop = b.batted ? (t - b.batted) / .55 : 1
+        dressed[i].show(b.kind, {
+            t, guarding: !practice && guarded(g, b), charge: attack ? clamp(1 - (b.next - t) / .65, 0, 1) : 0,
+            hp: g.stage === 2 ? b.hp : 9,
+            // Their eyes sit on the lane they expect, and turn to the player only to throw.
+            gaze: attack ? Math.atan2(g.x - b.x, g.z - b.z) : Math.atan2((seen.lane - 1) * 6.6 * seen.sure + g.x * (1 - seen.sure) - b.x, 1 - b.z),
+            focus: g.done ? 0 : seen.sure, bat: hop >= 0 && hop < 1 ? 1 - hop : 0,
+            dizzy: g.done && g.won ? 1 : clamp(((g.clumsy || 0) - t - 2.2) / .4, 0, 1)
         })
     })
     if (!practice) guide(t, dt)
+    else {
+        sign.paint({title: true, text: 'Practice court. <b>Throw at anything</b>', turn: fontsReady})
+        watch.update(t, dt, {lane: 1, sure: 0, bots: []})
+    }
     discs.forEach((m, i) => {
         let d = g.discs[i];
         m.visible = !!d;
@@ -573,14 +606,18 @@ function draw(ms) {
     }
     if (g.event && ctx?.state === "running" && !idle && ["TAGGED", "FLANKED"].includes(g.event)) tone(ctx, 180, 70, .21)
     covers.forEach((ring, i) => {
-        const p = pads[i], fade = p.z > g.z + .55 && Math.abs(p.x - g.x) < 1.94 && p.z - g.z < 5
-        for (const m of ring.parent.children) if (m.name !== "ambient" && m !== ring && m.material.transparent !== fade) {
-            m.material.transparent = fade;
-            m.material.opacity = fade ? .19 : 1;
-            m.material.depthWrite = !fade;
-            m.material.needsUpdate = true
-        }
+        // Whatever stands between the camera and the player sinks into the roof.
+        const p = pads[i], low = p.z > g.z + .55 && (ended > .02 || Math.abs(p.x - g.x) < 2.3 && p.z - g.z < 5.5)
+        ring.parent.scale.y = T.MathUtils.damp(ring.parent.scale.y, low ? .16 : 1, calm ? 60 : 11, dt)
     })
+    pennant.root.visible = ended > .02
+    // The scoreboard lifts out of the way of the result.
+    sign.root.position.y = 9.05 + ended * 24
+    if (pennant.root.visible) {
+        // Close to the camera, so no plant can stand in front of it.
+        pennant.root.position.set(g.x - 3.45, 0, g.z + 4.7)
+        pennant.update(ended ? (ms - settled + 700) / 1000 : 0, ms / 1000, calm)
+    }
     react(t, g.discs, g.bots, impact)
     if (ctx?.state === 'running' && !idle && !g.done) {
         if (g.move && !g.slide && t > (g.stepAt || 0)) {
@@ -602,10 +639,32 @@ requestAnimationFrame(draw)
 
 /** Where things are on screen, 0 to 1, for the scripted player. */
 window.readScene = () => ({
-    t: g.t, pad: g.pad, stage: g.stage, hold: !!g.hold, peek: g.peek, warning: !!g.warning, claim: !!g.claim, hits: g.hits,
-    trapReady: !!g.trapReady, watch: g.watch, done: !!g.done, started: !!g.started, idle, line: g.coach?.line?.id, target: g.coach?.line?.pad ?? -1,
-    bots: g.bots.map(b => ({up: b.dead <= g.t, kind: b.kind, guarded: guarded(g, b), attack: attacking(g, b), at: screen(b.x, 1.93, b.z)})),
-    pads: pads.map(p => screen(p.x, .3, p.z)), core: screen(coreAt.x, 1.4, coreAt.z)
+    t: g.t,
+    pad: g.pad,
+    stage: g.stage,
+    hold: !!g.hold,
+    peek: g.peek,
+    warning: !!g.warning,
+    claim: !!g.claim,
+    hits: g.hits,
+    trapReady: !!g.trapReady,
+    watch: g.watch,
+    done: !!g.done,
+    started: !!g.started,
+    idle,
+    text: $('#line').textContent,
+    word: hud.word,
+    line: g.coach?.line?.id,
+    target: g.coach?.line?.pad ?? -1,
+    bots: g.bots.map(b => ({
+        up: b.dead <= g.t,
+        kind: b.kind,
+        guarded: guarded(g, b),
+        attack: attacking(g, b),
+        at: screen(b.x, 1.93, b.z)
+    })),
+    pads: pads.map(p => screen(p.x, .3, p.z)),
+    core: screen(coreAt.x, BALL, coreAt.z)
 })
 window.readTrial = () => [g.t, g.pad, g.hits, g.shots, g.peek, g.stage, g.core, g.score, g.won, g.tell, g.reads, g.traps, g.downs, g.done, g.breaks]
 // Deterministic input exercise for recording and regression checks.

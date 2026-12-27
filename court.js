@@ -83,6 +83,9 @@ export function decor({s, mesh, oval, ring, group, sun}) {
         leaves.push({m, angle, phase: x + z + angle})
     }
 
+    // Streets far below, so no gap beside the roof looks empty.
+    const street = mesh(s, new T.PlaneGeometry(240, 160), 0x6f8fa6, 0, -11.8, -40, false)
+    street.rotation.x = -Math.PI / 2
     // Batch the city by primitive. A slight turn gives each street a shaded return.
     const blocks = [], tanks = []
 
@@ -170,7 +173,7 @@ export function decor({s, mesh, oval, ring, group, sun}) {
     }
 
     const tower = group()
-    tower.position.set(-10.9, 0, -16.6)
+    tower.position.set(-16.8, -1.6, -20)
     for (const j of [-1, 1]) {
         for (const k of [-1, 1]) box(tower, j * 1.18, 1, k * 1.08, .19, 4.7, .19, steel)
         box(tower, 0, 1.86, 1, .12, 3.45, .14, steel).rotation.z = j * .76
@@ -182,7 +185,7 @@ export function decor({s, mesh, oval, ring, group, sun}) {
     tube(tower, 0, 6.92, 0, .18, .2, linen)
 
     const cafe = group()
-    cafe.position.set(11, 0, -16)
+    cafe.position.set(17.4, -.4, -18.5)
     cafe.rotation.y = -.34
     round(cafe, 0, 1, 0, 5.3, 2.5, 3, 0x448681)
     box(cafe, 0, 3.16, -1, 5.1, 2.4, .33, steel)
@@ -213,11 +216,11 @@ export function decor({s, mesh, oval, ring, group, sun}) {
                 (k % 2 ? 1 : -1) * (.5 + .46 * Math.cos(i + k)), [0x297966, 0x68aa66, 0xa3ba48][(i + k) % 3])
         }
         // Pennants hang from their top edge along the sidelines.
-        for (const z of [-11, -3]) tube(s, j * 10.85, 3, z, .052, 6, steel)
-        box(s, j * 10.85, 5.9, -7, .045, .045, 8, steel)
+        for (const z of [-11, -3]) tube(s, j * 11.5, 1.8, z, .052, 3.6, steel)
+        box(s, j * 11.5, 3.5, -7, .045, .045, 8, steel)
         for (let i = 0; i < 7; i++) {
             const geo = new T.ConeGeometry(.55, 1.12, 3, 1, true).rotateZ(Math.PI).translate(0, -.56, 0)
-            const m = mesh(s, geo, [accent, linen, 0x368490][i % 3], j * 10.85, 5.9, -10.5 + i * 1.14)
+            const m = mesh(s, geo, [accent, linen, 0x368490][i % 3], j * 11.5, 3.5, -10.5 + i * 1.14)
             m.scale.x = .045
             m.rotation.y = j * .56
             m.material.side = T.DoubleSide

@@ -23,8 +23,18 @@ The installed WebStorm Node integration [reported test events](evidence/reporter
 
 ## The test the scripts missed
 
-A blind agent found the target and tried the mint circles but landed no hits in ten seconds. A second reached the core and still thought the opening countdown belonged to them. Those observations led to the DEMO label, clickable robot names, an explicit capture marker and separate hit and core counters. An earlier script had been aiming at exact coordinates.
+A blind agent found the target and tried the circles on the floor but landed no hits in ten seconds. A second reached the core and still thought the opening countdown belonged to them. Those observations led to a clearly separate demo, easier robot targets, an explicit capture marker and separate hit and core counters. An earlier script had been aiming at exact coordinates.
 
-The noisy-input [stress test](visitors.js) adds timing jitter and aim error. At the higher error level, repeating left won three of 30 with adaptation and eight without. Responding to the predictions won seven. At the lower error level, the repeat policy won all 30 in both settings. Reporting only the higher error level would exaggerate the effect. These are scripts, not visitor statistics.
+The [scripted matches](proof.js) then got slower reactions and shakier aim. Over the same 30 seeds, always staying left won 4. The same player against robots with learning switched off won 18. Answering each prediction won 19. These are scripts, not visitor statistics. A harsher [stress test](visitors.js) with no dodging lost every lane match with or without learning, so it shows nothing about learning. We publish both.
 
-[Build diary](BUILD.md) · [Automated checks](adaptive.test.js) · [Play the game](https://tryout-staging.kyisaiah47.workers.dev/)
+## The screen told people everything at once
+
+The next review was about what a passer-by sees. Score, clock, hints and warnings were web labels on top of a 3D rooftop. We moved them onto things in the scene: a scoreboard on the roof, charge on the core itself, words where a disc lands. Then fresh AI agents looked at stills of the first ten seconds and said what they would do.
+
+* Round 1: they knew what to throw at, but not how to move. Only 3 of 10 for "the robots are predicting me".
+* Round 2: movement was clear. The eye read as "watching me", not "guessing my next lane".
+* Round 4: 7 of 10 for prediction, 6 of 10 overall. They still counted about seven messages in 11 seconds.
+
+One of the changes on the way was a sentence. The hint stopped describing the robots and started describing you: "See the eye? They expect you in this lane." All four rounds are in [LOOK.md](LOOK.md). The reviewers were AI agents, not visitors.
+
+[Build diary](BUILD.md) · [Automated checks](adaptive.test.js) · [Play the game](https://kyisaiah47.dev/hackathons/tryout/)
