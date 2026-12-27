@@ -8,7 +8,7 @@ December 26. These are design comparisons, not claims about why anyone won. Brow
 | Audience and problem | Booth queue | Quick reflex trial | Short browser race | Pressure control | Arcade runner | Equal to Junie on walk-up intent, behind on evidence from an actual event |
 | Idea | Three separate skills | One timing loop | Chase checkpoints | Risk overinflation | Survive the run | Ahead on a single opponent that changes tactics within a match |
 | Implementation | Tournament score cards | React and Three.js | Timer-driven attraction | Scene reset | Action map | Equal on basic input state, behind the tiny games on build size |
-| Working scope | Live hub and score flow | Video shows precision feedback | Live canvas | Live canvas | Live canvas | Three phases and live standings verified. Full replay verification pending |
+| Working scope | Live hub and score flow | Video shows precision feedback | Live canvas | Live canvas | Live canvas | Three phases and live standings verified. Board replay frame verified |
 | Hard part | Event integration | Shrinking margin | Race pacing | Pressure and release | Timing input | Predictable play countered locally. Different challenges, no speed comparison |
 | Proof | Booth and leaderboard footage | Combo in demo | Public build | Public build | Public build | Ahead on repeatable bot ablation, behind on real visitor evidence |
 | Design and use | Multiple menus | Single action | Self-playing start | Hold and release | Several mapped inputs | Behind Ascend on first action simplicity |
@@ -27,6 +27,6 @@ December 26. These are design comparisons, not claims about why anyone won. Brow
 3. DR1V3N WILD separates its attract mode and countdown. Our start looked like an active match to a blind reviewer. Hide score and timer until Play. Staging now reads DEMO.
 4. Bubble Burst gives holding and releasing distinct results. Our duck prompt contradicted the peek prompt. Prioritize release during an attack and mark the sprint destination. Peek still needs live testing.
 5. Knight Dreams separates actions from input devices. A reviewer clicked the robot label and missed. Route label clicks to the same delayed throw as model clicks. A scripted run landed 93 of 96 and took 107.35 seconds. Exact label clicks inflate accuracy.
-6. Junie's booth camera shows what the queue can see. Our first board observer saw the score but missed the replay when the tab was inactive. Start replay on its first render and repeat between exhibitions. Verify with two visible windows.
+6. Junie's booth camera shows what the queue can see. Our first board observer saw the score but missed the replay when the tab was inactive. Start replay on its first render and repeat between exhibitions. A same-origin spectator frame displayed a 64-frame highlight starting at game second 6.44. A separate popup also received live scores. Two physical displays remain untested.
 
 Highest priority is JetBrains evidence because it is the first tie-breaker. Next come teaching the controls and showing the counterplay. Avoid copying event mascots, long footage, external score services or other games' source. None of these references documents a ten-second lane prediction that the player can exploit for a one-use bonus.
