@@ -29,7 +29,7 @@ So I opened the project in WebStorm's window and ran the *Robot spacing* configu
 
 The positions were worked out in the middle of a long `update` function. WebStorm's Extract Method pulled those lines into their own function, now called `formation` in [match.js](match.js). [Screenshot of the refactoring](evidence/webstorm-extract-method.png). With the code in one place, each robot got its own post and a sway that cannot reach its neighbour. The overlap went to 0.0% in all three rounds, and [spacing.test.js](spacing.test.js) keeps it there.
 
-* **Test runner.** The coach tests ran in WebStorm's test window: [8 of 8 passed](evidence/webstorm-tests.png). The full set of 27 ran in the terminal.
+* **Test runner.** The coach tests ran in WebStorm's test window during the work: [8 of 8 passed](evidence/webstorm-tests.png). After the last change the shared *Tests* configuration ran everything inside WebStorm: [27 passed, 0 failed](evidence/webstorm-all-tests.png).
 * **Inspection.** WebStorm's inspection listed 76 findings. It found five copies of the same lettering code in [sign.js](sign.js), which are now two small functions, plus seven unused names. After the fixes 61 remain, most of them spelling style and browser names. [Before and after](evidence/webstorm-inspection.txt).
 * **Run configurations.** Build, Tests, Robot spacing and Balance proof are in [.idea](.idea/runConfigurations), so anyone who opens the project gets them. They were written as files, not in WebStorm's dialog.
 
