@@ -21,7 +21,7 @@ export function init(g, seed = 1, adapt = true) {
         surprise: 0,
         streak: 0, bestStreak: 0, clean: 0, batted: 0,
         started: false,
-        history: [],
+        history: [], opening: [], replies: [null, null, null], base: null, bluffRead: false,
         samples: 0,
         guard: 0,
         bait: 0
@@ -80,6 +80,7 @@ export function learn(g, x, z) {
         }
     }
     g.history.push(lane(g));
+    if (g.stage === 2 && g.nextRead - g.t > SETTLE) g.opening.push(lane(g))
     g.spots[g.pad]++
     if (b) {
         g.lead += x - b.x;
@@ -91,7 +92,13 @@ export function guarded(g, b) {
     return (g.hits > 0 || g.stage > 0) && g.t > 2 && b.kind === 'Shield' && g.gear !== 'Bounce' && Math.abs(g.x - b.x) < 3.6 && g.t % 4 < 3
 }
 
+const tell = g => (g.bluffRead ? 'They know your trick • Watching ' : 'They watch ') + ['left', 'middle', 'right'][g.watch] + (g.long > 8 ? ' • Keep peeks short' : ' • Change lanes')
+const mode = h => [0, 1, 2].map(i => h.filter(x => x === i).length).reduce((best, n, i, all) => n > all[best] ? i : best, 0)
+
 function predict(g) {
+    // Remember the answer to the last habit: what did this player do right after the robots showed their read?
+    if (g.base !== null && g.opening.length) g.replies[g.base] = mode(g.opening)
+    g.opening = []
     let h = g.history.slice(-30)
     if (!h.length && g.reads.length) {
         g.trapReady = false;
@@ -100,16 +107,19 @@ function predict(g) {
         return
     }
     const scores = [0, 1, 2].map(i => weights[0] * h.filter(x => x === i).length / Math.max(1, h.length) + weights[1] * h.slice(-8).filter(x => x === i).length / 8 + weights[2] * +(h.at(-1) === i))
-    g.watch = scores.indexOf(Math.max(...scores));
+    // First read the habit, then the way this player usually breaks it. Copying the same bait stops working.
+    g.base = scores.indexOf(Math.max(...scores));
+    g.watch = g.replies[g.base] ?? g.base;
+    g.bluffRead = g.watch !== g.base
     g.spot = g.spots.indexOf(Math.max(...g.spots));
     g.mean = g.lead / Math.max(g.samples, 1)
-    g.trapReady = h.length >= 3 && h.filter(v => v === g.watch).length >= h.length * .65
-    g.reads.push({time: g.t, lane: g.watch, spot: g.spot, lead: g.mean})
+    g.trapReady = h.length >= 3 && h.filter(v => v === g.base).length >= h.length * .65
+    g.reads.push({time: g.t, lane: g.watch, base: g.base, bluff: g.bluffRead, spot: g.spot, lead: g.mean})
     g.history = [];
     g.samples = g.lead = 0;
     g.spots.fill(0)
     g.nextRead = g.t + 10
-    g.tell = 'They watch ' + ['left', 'middle', 'right'][g.watch] + (g.long > 8 ? ' • Keep peeks short' : ' • Change lanes')
+    g.tell = tell(g)
 }
 
 export function hit(g, b, a) {
@@ -154,7 +164,8 @@ export function hit(g, b, a) {
     g.event = fooled ? 'BAIT +150' : surprise ? 'OUTPLAY' : a.steady ? 'PRECISION' : 'DIRECT HIT';
     b.impact = g.t;
     g.burst = {x: b.x, z: b.z, t: g.t}
-    b.hp--;
+    // Peeking long enough to throw steady is a risk, so in Clutch it hits twice as hard.
+    b.hp -= a.steady && g.stage === 2 ? 2 : 1;
     b.dead = g.t + (g.stage === 2 ? (b.hp <= 0 ? Infinity : 1.1) : 1.65)
     b.next = b.dead + 2.7
     if (g.stage !== 2) b.hp = 1
@@ -167,7 +178,7 @@ export function hit(g, b, a) {
 }
 
 // Tuned with node proof.js: seconds a robot saves in the lane it expects, core lost per tag, seconds between bats.
-const WATCH = .7, TAGC = 6, WARD = 3.2, STEADY = 66, FRESH = 34
+const WATCH = .7, TAGC = 10, WARD = 3.2, STEADY = 66, FRESH = 34, SETTLE = 5
 
 export function update(g, dt) {
     let t = g.t
@@ -188,6 +199,16 @@ export function update(g, dt) {
         }
     }
     if (phase === 2 && t >= g.nextRead) predict(g)
+    // A bait only counts while the read is new.
+    if (phase === 2 && g.nextRead - t < SETTLE) {
+        g.trapReady = false
+        // Once they know the whole trick, they also expect you to come back.
+        if (g.bluffRead) {
+            g.bluffRead = false;
+            g.watch = g.base;
+            g.tell = tell(g)
+        }
+    }
     pressure(g, dt)
     if (!phase && !g.claim && g.pad >= 9 && g.hits >= 3) {
         g.claim = true;
@@ -242,7 +263,7 @@ export function update(g, dt) {
             continue
         }
         g.hurt = t + 1.6;
-        g.lock = t + 1;
+        g.lock = t + 1.2;
         g.downs++;
         const lost = knock(g, 150, TAGC);
         g.event = 'TAGGED';

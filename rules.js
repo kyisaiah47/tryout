@@ -1,6 +1,8 @@
 import {track, learn, hit, update, pressure} from './match.js'
 
 export const settings = {throwSpeed: 54, sprint: 17, slide: 0.23, peek: 0.12}
+// Throws on the run need to be closer. A steady throw forgives more.
+const RUNNING = .8
 export const clamp = (x, min, max) => Math.max(min, Math.min(max, x))
 export const pads = [
     [-6.5, 4.1], [0, 4], [5.7, 4.3],
@@ -38,7 +40,18 @@ export function fire(g, x, z) {
     g.lock = g.t + .25;
     if (g.bots[0].kind) learn(g, x, z)
     g.shots++
-    g.discs.push({x, z, pad: g.pad, read: g.reads?.length, from: g.x, at: g.z, t: g.t, d, steady: g.peek > .8})
+    g.discs.push({
+        x,
+        z,
+        pad: g.pad,
+        read: g.reads?.length,
+        from: g.x,
+        at: g.z,
+        t: g.t,
+        d,
+        steady: g.peek > .8,
+        running: !!g.move && !g.slide
+    })
 }
 
 export function tick(g, dt) {
@@ -69,7 +82,7 @@ export function tick(g, dt) {
     if (g.done) return
     g.discs = g.discs.filter(a => {
         if (t < a.t + a.d) return true
-        let b = g.bots.find(b => b.dead <= t && Math.hypot(b.x - a.x, b.z - a.z) < (a.steady ? 1.65 : 1.22))
+        let b = g.bots.find(b => b.dead <= t && Math.hypot(b.x - a.x, b.z - a.z) < (a.steady ? 1.65 : a.running ? RUNNING : 1.22))
         if (b && b.kind) hit(g, b, a); else if (b) {
             b.dead = t + .77;
             b.next = t + 3;

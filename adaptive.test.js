@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {init, learn, hit, knock} from './match.js'
-import {sum} from './proof.js'
+import {sum, HUMAN} from './proof.js'
 import {tick, start, move, pads} from './rules.js'
 
 const fresh = () => {
@@ -131,4 +131,38 @@ test('over 30 seeds, dodging pays, predictable play is winnable and a planned bl
     assert.ok(left >= 10 && left <= 24, 'stay left ' + left);
     assert.ok(bluff >= left + 5, 'bluff ' + bluff)
     assert.ok(wins(1) >= wins(1, {dodge: false}) + 8)
+})
+test('robots learn a repeated bait, and staying put then fools them', () => {
+    const g = fresh();
+    g.t = 89.95;
+    const from = id => Object.assign(g, {pad: id, x: pads[id].x, z: pads[id].z}), throws = n => {
+        for (let i = 0; i < n; i++) learn(g, 0, -10)
+    }
+    from(9);
+    throws(6);
+    tick(g, .06);
+    assert.deepEqual([g.watch, g.bluffRead], [0, false])
+    from(11);
+    throws(3);
+    wait(g, 5.5);
+    from(9);
+    throws(6);
+    wait(g, 4.6);
+    assert.deepEqual([g.watch, g.bluffRead, g.trapReady], [2, true, true])
+    g.bots[0].hp = 4;
+    g.spot = -1;
+    hit(g, g.bots[0], {pad: 9, read: g.reads.length});
+    assert.equal(g.traps, 1)
+    wait(g, 5.5);
+    assert.deepEqual([g.watch, g.trapReady], [0, false])
+})
+test('with human-like aim every style can win, dodging pays and one trick is not enough', () => {
+    const wins = (style, extra) => sum(style, {...HUMAN, ...extra}).wins
+    for (const style of [0, 1, 2]) {
+        const n = wins(style);
+        assert.ok(n >= 12 && n <= 22, style + ' won ' + n);
+        assert.ok(n >= wins(style, {dodge: false}) + 5, 'dodging ' + style)
+    }
+    const left = wins(3), trick = wins(6), answers = wins(5)
+    assert.ok(left < trick && trick + 6 <= answers, [left, trick, answers].join(' '))
 })
