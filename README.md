@@ -18,6 +18,6 @@ Click robots to throw. Aim ahead of a fast target. Click a mint cover marker to 
 Practice uses ?practice and the scripted input exercise uses ?demo. Add ?board to open the second screen manually. The demonstration uses scripted target coordinates. Add ?demo&precision for the second play style.
 
 ## Reproduce
-Run npm test for the controller and match checks, node train.js to refit the local model and node proof.js for scripted matches. See BUILD.md for methodology and limitations.
+Run npm test for the controller and match checks, node trajectories.js --save to refit the current model and node proof.js for scripted matches. See BUILD.md for methodology and limitations.
 
 Left gives 35% faster throws. The middle path gets close to the core. Right earns 24 extra points per hit. Switch cover when MOVE appears. A flank catches stationary players even if they duck. In Clutch, the robots read your recent shots every ten seconds. Feed them three or more throws in a lane, then switch and land a hit after the read for a 150-point bait bonus.

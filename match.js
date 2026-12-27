@@ -51,7 +51,7 @@ export function track(g, id) {
     if (!g.gear && id >= 3) g.gear = ['Shield', 'Decoy', 'Bounce'][pads[id].lane]
 }
 
-import {weights} from './weights.js'
+import {weights} from './trajectory-weights.js'
 
 const lane = g => pads[g.pad].lane
 

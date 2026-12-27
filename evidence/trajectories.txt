@@ -1,0 +1,9 @@
+{
+  examples: 1998,
+  total: 514,
+  mostUsed: 269,
+  last: 314,
+  original: 284,
+  fitted: 314,
+  coefficients: [ 0.5658562423948126, 0.5004485028805116, 0.9066899298658334 ]
+}

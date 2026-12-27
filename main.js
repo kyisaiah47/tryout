@@ -350,8 +350,10 @@ function input(e) {
         let [a, b] = screen(x, y, z);
         return Math.hypot((a - u) * 1.778, b - v)
     }
-    if(!practice&&!g.claim&&g.hits>=3&&dist(pads[10].x,.62,pads[10].z)<.093){
-        move(g,10);g.hold=true;return
+    if (!practice && !g.claim && g.hits >= 3 && dist(pads[10].x, .62, pads[10].z) < .093) {
+        move(g, 10);
+        g.hold = true;
+        return
     }
     // The label is as clickable as the robot below it.
     const labelled = g.bots.find(b => b.dead <= g.t && dist(b.x, 3.86, b.z) < .061)
@@ -516,9 +518,9 @@ function draw(ms) {
         const p = pads[g.marker], [x, y] = screen(p.x, .25, p.z + .45)
         tags += '<i style="left:' + x * 100 + '%;top:' + y * 100 + '%;background:#65ffdc">▼</i>'
     }
-    if(!practice&&!g.claim&&g.hits>=3){
-       const p=pads[10],[x,y]=screen(p.x,.68,p.z)
-       tags+='<i style="left:'+x*100+'%;top:'+y*100+'%;background:#ffe35e">CORE ▼</i>'
+    if (!practice && !g.claim && g.hits >= 3) {
+        const p = pads[10], [x, y] = screen(p.x, .68, p.z)
+        tags += '<i style="left:' + x * 100 + '%;top:' + y * 100 + '%;background:#ffe35e">CORE ▼</i>'
     }
     labels.innerHTML = tags
     discs.forEach((m, i) => {
@@ -555,8 +557,8 @@ function draw(ms) {
         statusLabel.textContent = g.expose > t ? 'Revealed' : g.peek > .8 ? 'Steady' : g.slide ? 'Slide' : g.move ? 'Sprint' : g.gear || 'Round ' + (g.stage + 1) + ' / 3'
         let goal = 'Protect the core'
         if (!g.stage) goal = !g.hits ? "Click the robot or its name" : !g.gear ? "Click mint to sprint" : !g.peeked ? "Hold cover to peek" : !g.claim ? "3 hits + reach gold" : "Hit robots to defend the core"
-        if(!g.stage&&g.hits>=3&&!g.claim)goal='Click CORE ▼ to capture'
-        if(g.stage===1)goal='Hit robots to restore core power'
+        if (!g.stage && g.hits >= 3 && !g.claim) goal = 'Click CORE ▼ to capture'
+        if (g.stage === 1) goal = 'Hit robots to restore core power'
         if (g.stage === 2) goal = (g.reads.at(-1)?.time > t - 3 ? 'NEW READ   /   ' : '') + g.tell + '   /   Next read ' + Math.ceil(g.nextRead - t) + 's'
         if (g.stage === 2 && g.trapReady) goal = 'Watching ' + ['left', 'middle', 'right'][g.watch] + ' • Hit from another lane +150'
         if (g.stage === 2 && !g.trapReady && g.nextRead - t < 4 && t < 130) goal = 'Repeat a lane to fool them • Read in ' + Math.ceil(g.nextRead - t)
@@ -587,10 +589,10 @@ function draw(ms) {
             m.material.needsUpdate = true
         }
     })
-    if(idle){
-       roundLabel.textContent='DEMO'
-       statusLabel.textContent='Play to start'
-       hint.textContent=''
+    if (idle) {
+        roundLabel.textContent = 'DEMO'
+        statusLabel.textContent = 'Play to start'
+        hint.textContent = ''
     }
     react(t, g.discs, g.bots, impact)
     if (ctx?.state === 'running' && !idle && !g.done) {
