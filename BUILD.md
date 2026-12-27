@@ -104,3 +104,5 @@ Staying left wins 18 against robots that do not learn and 4 against robots that 
 A full scripted match in the browser, clicking where a person would, ended at 20,206 points as a Playmaker with 96% of throws hitting and no page errors. Thirty clean resets in a row passed, the slowest in 36.6 ms. All 21 automated checks passed, also through WebStorm's reporter ([reporter.txt](evidence/reporter.txt)). WebStorm's formatter ran over the changed files.
 
 Four rounds of blind reads, including what failed, are in [LOOK.md](LOOK.md).
+
+The new build then ran for 15 minutes in one visible-size (1,600 pixel) headless Chrome window on the Mac's graphics chip. 30 half-minute samples, lowest 59 frames per second, longest gap between frames 317 ms, 7 matches finished, 0 errors. The browser was capped at 60. JavaScript memory read 39.6 MB in every sample, but Chrome rounds that number, so it only shows that nothing large leaked. One computer, scripted player. The [log](evidence/browser-endurance.jsonl) replaces the older one described above.
