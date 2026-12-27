@@ -20,11 +20,30 @@ export function result(g) {
     }
 }
 
+/** How the list is sorted, in the words that stand on it. */
+export const ORDER = 'Highest level first, then points'
+const higher = (a, b) => (b.level || 1) - (a.level || 1) || b.score - a.score
+
+/** Later levels pay more and need a win to get there, so points only compare inside one level.
+ * A visitor has one line, with their best match, however many levels they play. */
 export function rank(rows, row) {
-    return [...rows.filter(x => x.day === day() && x.id !== row.id), {
-        ...row,
+    const today = rows.filter(x => x.day === day()), before = today.find(x => x.id === row.id)
+    const best = before && higher(before, row) < 0 ? before : row
+    return [...today.filter(x => x.id !== row.id), {
+        ...best,
         name: names.includes(row.name) ? row.name : 'Guest'
-    }].sort((a, b) => b.score - a.score).slice(0, 10)
+    }].sort(higher).slice(0, 10)
+}
+
+/** "One level per turn" for a busy booth. The link sets it, the computer remembers it, no connection needed. */
+export function oneLevel(search, store) {
+    const asked = new URLSearchParams(search).get('turn')
+    try {
+        if (asked === 'one' || asked === 'all') store.setItem('court-turn', asked)
+        return store.getItem('court-turn') === 'one'
+    } catch {
+        return asked === 'one'
+    }
 }
 
 export function take(g) {
@@ -59,6 +78,8 @@ export function take(g) {
     return {
         level: g.level,
         beat: g.beat && {...g.beat},
+        guard: g.guard,
+        ambush: g.ambush && {...g.ambush},
         threwAt: g.threwAt,
         trapReady: g.trapReady,
         watch: g.watch,

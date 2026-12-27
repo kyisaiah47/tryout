@@ -1,10 +1,11 @@
+import {pads, settings} from './rules.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {LENGTH, camera, heroDrop, robotDrop, trick} from './entrance-poses.js'
 
 const home = {k: 0, x: 0, y: 7.4, z: 15.1, lx: 0, ly: 2.7, lz: -1.7}
 const standing = {y: 0, squash: 1}
-const idle = {throwAge: 99, disc: false, dx: 0, dy: 0, dz: 0, paddle: 0, bat: 0, flash: 0}
+const idle = {throwAge: 99, disc: false, dx: 0, dy: 0, dz: 0, paddle: 0, bat: 0, flash: 0, mark: null, run: null}
 
 // Speeds in units per second. Copy only in tests, since each result is borrowed.
 function check(sample, end, rest, speeds) {
@@ -100,5 +101,59 @@ test('two equal throws, one hit and one guarded deflection', () => {
     // It leaves low and to the outside, so it never crosses the words on the sign.
     for (let frame = 81; frame <= 115; frame++) assert.ok(beat(frame / 60).dy < 3.5)
     assert.equal(beat(2.2).paddle, 0)
-    assert.deepEqual(trick('route', .59), idle)
+    assert.deepEqual(trick('unknown', .59), idle)
+})
+
+test('route brakes outside the mark and returns smoothly before the miss', () => {
+    const at = t => trick('route', t)
+    const rest = {x: 0, z: 4, dx: 0, dz: 0, moving: false, sliding: false}
+    assert.equal(LENGTH.level, 2.4)
+    assert.deepEqual(at(0).run, rest)
+    assert.equal(at(0).mark, null)
+    const {from, land, pad} = at(1).mark
+    const target = pads[pad]
+    assert.ok(from > 0 && land - from > .5 && land + .6 < LENGTH.level)
+    assert.equal(at(from - .001).mark, null)
+    assert.equal(at(from).mark.pad, pad)
+    let prev = rest, nearest = Infinity, skidded = false
+    for (let frame = 0; frame < LENGTH.level * 240; frame++) {
+        const t = frame / 240
+        const {run, mark, ...beat} = at(t)
+        assert.deepEqual({...beat, run: null, mark: null}, idle)
+        assert.ok(Math.hypot(run.dx, run.dz) <= settings.sprint)
+        assert.ok(Math.hypot(run.x - prev.x, run.z - prev.z) * 240 <= settings.sprint)
+        assert.ok(Math.hypot(run.dx - prev.dx, run.dz - prev.dz) < .7)
+        const distance = Math.hypot(run.x - target.x, run.z - target.z)
+        nearest = Math.min(nearest, distance)
+        if (run.sliding && t < land) skidded = true
+        if (t >= land) assert.ok(distance > 1.9)
+        if (mark) assert.equal(mark.done, t < land ? null : 'wrong')
+        prev = {...run}
+    }
+    assert.ok(nearest > 1.9 && nearest < 2.5 && skidded)
+    assert.deepEqual(at(land).run, rest)
+    assert.equal(at(land).mark.doneAt, land)
+    assert.deepEqual(prev, rest)
+    assert.deepEqual(at(LENGTH.level), idle)
+    at(1)
+    assert.deepEqual(trick('beat', 2.39), idle)
+})
+
+test('route camera keeps feet and target inside the 48 degree level view', () => {
+    const half = Math.tan(24 * Math.PI / 180)
+    for (let frame = 0; frame < LENGTH.level * 60; frame++) {
+        const t = frame / 60, shot = camera('level', t, 'route')
+        const blend = key => home[key] + shot.k * (shot[key] - home[key])
+        const y = blend('y'), z = blend('z')
+        const pitch = Math.atan2(y - blend('ly'), z - blend('lz'))
+        function inside(x, depth) {
+            const d = z - depth
+            assert.ok(Math.abs(Math.tan(Math.atan2(y, d) - pitch)) < half)
+            assert.ok(Math.abs(x) < (d * Math.cos(pitch) + y * Math.sin(pitch)) * half * 16 / 9)
+        }
+        const {run, mark} = trick('route', t)
+        inside(run.x, run.z)
+        if (mark) inside(pads[mark.pad].x + 2.6, pads[mark.pad].z + 2.6)
+    }
+    assert.deepEqual(camera('level', LENGTH.level, 'route'), home)
 })

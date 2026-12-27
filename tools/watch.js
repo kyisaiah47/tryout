@@ -39,8 +39,10 @@ function player(now) {
     }
     // Teach the robots left before Clutch, then keep out of the lane they expect.
     const lane = t < 62 ? -1 : s.stage < 2 || s.watch !== 0 ? 0 : 2
-    const moveTo = id => { if (id === s.pad || id < 0) return false; down(s.pads[id]); up(); runAt = t + 3.1; throwAt = Math.max(throwAt, t + .75); return true }
-    if (s.started && s.warning) { if (moveTo(lane < 0 ? s.target : [[9, 6], [], [11, 8]][lane].find(i => i !== s.pad))) return }
+    // It never runs into the red ring, unless it plays blind.
+    const ring = !window.watchBlind && s.ambush && !s.ambush.done ? s.ambush.pad : -1
+    const moveTo = id => { if (id === s.pad || id < 0 || id === ring || id === undefined) return false; down(s.pads[id]); up(); runAt = t + 3.1; throwAt = Math.max(throwAt, t + .75); return true }
+    if (s.started && s.warning) { if (moveTo(lane < 0 ? s.target : [[9, 6], [], [11, 8]][lane].find(i => i !== s.pad && i !== ring) ?? s.target)) return }
     // When the sign says to leave, it reads that and goes, as the sign asks. After that the circle alone is enough.
     if (s.line === 'near' && s.target >= 0 && !/\S/.test(s.text)) { signAt ||= t + .5; if (t > signAt && moveTo(s.target)) { signAt = 0; return } }
     else if (/Switch lanes|Move!|Run!/.test(s.text) && s.target >= 0) { signAt ||= t + 1; if (t > signAt && moveTo(s.target)) { signAt = 0; return } } else signAt = 0

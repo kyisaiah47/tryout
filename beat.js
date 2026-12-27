@@ -19,7 +19,7 @@ export function chooseGuard(g, target = -1) {
     if (target >= 0) g.lastTarget = target
     g.previousGuard = g.threwAt == null ? -1 : g.guard
     g.pendingGuard = null
-    g.guard = nextLiving(g, g.lastTarget ?? 0)
+    g.guard = g.shots <= g.restThrough ? -1 : nextLiving(g, g.lastTarget ?? 0)
     syncGuard(g)
 }
 
@@ -48,8 +48,9 @@ export function syncGuard(g) {
         g.pendingGuard = null
     }
     if (g.guard < 0 || g.bots[g.guard]?.dead <= g.t) return
+    // Only the Shield can cover a fallen guard, and only before the rise.
     const early = !g.beat || g.threwAt == null || g.t + .4 <= g.threwAt + opens(g)
-    g.guard = early ? nextLiving(g, g.guard + 1) : -1
+    g.guard = early ? g.bots.findIndex(b => b.kind === 'Shield' && b.dead <= g.t) : -1
 }
 
 const down = Object.freeze({known: false, at: null, up: 0, block: false})
@@ -59,6 +60,8 @@ export function paddles(g, i) {
     const bot = g.level >= 2 ? g.guard ?? (g.bots ? -1 : 0) : -1
     if (i === undefined) return {...paddles(g, bot), bot}
     if (i < 0 || i !== bot || !g.beat) return down
+    if (g.ambush && !g.ambush.done)
+        return {known: true, at: g.beat.at, up: 0, block: false}
     const {at} = g.beat
     if (g.threwAt == null) return {known: true, at, up: 0, block: false}
     const start = g.threwAt + opens(g), end = g.threwAt + (at + .45)

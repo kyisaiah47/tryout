@@ -295,7 +295,7 @@ export function makeWords({T, s}) {
         m.renderOrder = 30;
         m.visible = false;
         s.add(m)
-        return {m, c, map, born: -9, life: 1, size: 1, y: 0, loud: false}
+        return {m, c, map, born: -9, life: 1, size: 1, y: 0, loud: false, text: ''}
     }
     const word = make(), note = make(), both = [word, note]
 
@@ -327,6 +327,7 @@ export function makeWords({T, s}) {
         w.m.position.set(x, y, z);
         w.y = y;
         w.born = t;
+        w.text = text;
         w.loud = tone === 'big' || tone === 'bad';
         w.life = tone === 'note' ? 1.9 : w.loud ? 1.35 : .95;
         w.size = tone === 'big' ? 1.25 : 1
@@ -344,7 +345,12 @@ export function makeWords({T, s}) {
     }
 
     return {
-        say, update: (t, camera, calm) => both.forEach(w => drift(w, t, camera, calm)), clear: () => both.forEach(w => {
+        say,
+        /** Takes one word back at once, because it stopped being true. */
+        drop(text) {
+            if (word.text === text) word.born = -9
+        },
+        update: (t, camera, calm) => both.forEach(w => drift(w, t, camera, calm)), clear: () => both.forEach(w => {
             w.born = -9;
             w.m.visible = false
         })
@@ -503,8 +509,8 @@ export function makeRoll({T, group, mesh, camera}) {
 
     let painted = ''
 
-    function paint(rows, note, turn) {
-        const key = JSON.stringify([rows.map(r => [r.name, r.score]), note, turn])
+    function paint(rows, note, turn, order) {
+        const key = JSON.stringify([rows.map(r => [r.name, r.score, r.level]), note, turn])
         if (key === painted) return
         painted = key
         c.fillStyle = CREAM;
@@ -518,7 +524,8 @@ export function makeRoll({T, group, mesh, camera}) {
         c.strokeStyle = '#12274140';
         c.strokeRect(22, 22, W - 44, H - 44);
         c.setLineDash([])
-        text('Today’s best', 138, W / 2, 180, CREAM, 'center', 780)
+        text('Today’s best', 130, W / 2, 146, CREAM, 'center', 780)
+        text(order, 54, W / 2, 218, '#ffe08a', 'center', 800)
         if (!rows.length) {
             text('Nobody yet.', 104, W / 2, 660, NAVY, 'center', 760)
             text('Take the first spot!', 104, W / 2, 800, DEEP, 'center', 760)
@@ -532,8 +539,13 @@ export function makeRoll({T, group, mesh, camera}) {
                 c.fill()
             }
             text(String(i + 1), 78, 112, y, i ? DEEP : NAVY, 'center', 90)
-            text(r.name, i ? 80 : 92, 190, y, NAVY, 'left', 380)
-            text(String(r.score), i ? 80 : 92, W - 82, y, NAVY, 'right', 280)
+            text(r.name, i ? 80 : 92, 180, y, NAVY, 'left', 270)
+            c.fillStyle = i ? DEEP : NAVY;
+            c.beginPath();
+            c.roundRect(466, y - 62, 140, 74, 20);
+            c.fill()
+            text('Lvl ' + (r.level || 1), 50, 536, y - 8, CREAM, 'center', 124)
+            text(String(r.score), i ? 80 : 92, W - 70, y, NAVY, 'right', 208)
         })
         for (let i = Math.max(1, rows.length); i < 8; i++) if (rows.length) {
             const y = 410 + i * 122

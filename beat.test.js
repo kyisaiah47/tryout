@@ -83,9 +83,11 @@ test('drawing and click agree throughout rise, full window and drop', () => {
     }
 })
 
-test('an early death passes the guard, a late death cancels it without jumping', () => {
+test('the Shield can cover a fallen guard before the rise', () => {
     for (const since of [.29, .31, .55, 1]) {
         const g = ready(.01)
+        g.bots[0].kind = 'Rusher'
+        g.bots[1].kind = 'Shield'
         g.t = g.threwAt + since
         hit(g, g.bots[0], {})
         assert.equal(g.guard, since < .3 ? 1 : -1)
@@ -94,12 +96,15 @@ test('an early death passes the guard, a late death cancels it without jumping',
     }
 })
 
-test('a lone robot holds a parry to impact then skips the next beat', () => {
+test('a lone robot holds a parry to impact then rests for two beats', () => {
     const g = ready()
     g.bots[1].dead = g.bots[2].dead = Infinity
     const a = aim(g, 0)
     assert.equal(paddles(g).up, 1)
     tick(g, a.d + .001)
+    assert.equal(g.guard, -1)
+    tick(g, 1)
+    fire(g, 20, -10)
     assert.equal(g.guard, -1)
     tick(g, 1)
     assert.equal(aim(g, 0).beat, false)
@@ -122,4 +127,26 @@ test('a click off the guard plane or outside its width cannot be parried', () =>
         fire(g, b.x + dx, b.z + dz)
         assert.equal(g.discs.at(-1).beat, false)
     }
+})
+
+test('all guards visibly rest on the beat after a bat', () => {
+    const g = ready()
+    const a = aim(g, 0)
+    tick(g, a.d + .001)
+    assert.equal(g.beats, 1)
+    for (let i = 0; i < 75; i++) {
+        tick(g, 1/60)
+        for (const b of g.bots) assert.equal(paddles(g, b.i).up, 0)
+    }
+})
+
+test('switching targets cannot postpone return fire', () => {
+    const g = ready()
+    g.stage = 1
+    g.bots[0].next = g.t + .1
+    const a = aim(g, 1)
+    hit(g, g.bots[1], a)
+    tick(g, .05)
+    assert.equal(g.bots[0].next, 1.6)
+    assert.ok(!('switched' in a) && !('pauseUntil' in g))
 })

@@ -33,7 +33,8 @@ if (process.env.SHOTS) {
     await page.goto(url); await shoot('welcome', [.1, .5, .95, 1.4])
     await page.waitForTimeout(1500); await page.click('#play'); await waitScene('first'); await shoot('first', [.05, .5, 1, 1.4, 1.9, 2.3])
     // The level-up scene without playing a whole match first.
-    await page.goto(url + '?level=2'); await press('play'); await waitScene('level'); await shoot('level', [.35, .58, 1.2, 1.4, 1.55, 1.75])
+    await page.goto(url + '?level=2'); await waitScene('welcome'); await press('play'); await waitScene('level'); await shoot('level', [.35, .58, 1.2, 1.4, 1.55, 1.75])
+    await page.goto(url + '?level=3'); await waitScene('welcome'); await press('play'); await waitScene('level'); await shoot('route', [.3, .6, .9, 1.3, 1.55, 1.8, 2.2])
 } else if (!process.env.SPEED) {
     await page.goto(url); await waitScene('welcome')
     await page.click('#play'); await say('Play works during the welcome scene', s => s.scene === 'first' && !s.idle)
@@ -55,9 +56,9 @@ if (process.env.SHOTS) {
     await page.goto(url)
     for (let i = 0; i < 6; i++) { await press('home'); await page.waitForTimeout(2400); await press('play'); await page.waitForTimeout(3200) }
     globalThis.kept = await page.evaluate(() => scenes)
-    await page.goto(url + '?level=2'); for (let i = 0; i < 4; i++) { await press('play'); await page.waitForTimeout(3000); await press('home'); await page.waitForTimeout(200) }
+    for (const level of [2, 3]) { await page.goto(url + '?level=' + level); await waitScene('welcome'); for (let i = 0; i < 4; i++) { await press('play'); await page.waitForTimeout(3000); await press('home'); await page.waitForTimeout(200) } globalThis.kept.push(...(await page.evaluate(() => scenes)).map(s => ({...s, kind: s.kind + ' L' + level}))) }
 }
-const data = await page.evaluate(() => scenes)
+const data = process.env.SPEED ? [] : await page.evaluate(() => scenes)
 const table = {}
 const all = [...(globalThis.kept || []), ...data]
 for (const s of all) if (s.end && s.gaps.length > 5) { const k = table[s.kind] ||= {runs: 0, gaps: [], len: []}; k.runs++; k.gaps.push(...s.gaps); k.len.push(s.end - s.start) }

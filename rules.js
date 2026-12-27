@@ -1,5 +1,5 @@
 import {paddles, readBeat, chooseGuard, syncGuard} from './beat.js'
-import {track, targetAt, learn, hit, update, pressure, learning, EYE_LESSON} from './match.js'
+import {ambush, track, targetAt, learn, hit, update, pressure, learning, EYE_LESSON} from './match.js'
 
 export const settings = {throwSpeed: 54, sprint: 17, slide: 0.23, peek: 0.12}
 // Throws on the run need to be closer. A steady throw forgives more.
@@ -30,9 +30,23 @@ export function start() {
 
 export function move(g, id) {
     let p = pads[id];
-    if (!p || g.move || id === g.pad) return
+    if (g.done || !p || g.move || id === g.pad) return
+    if (g.memory) {
+        const runs = g.memory.runs ??= []
+        runs.push(id)
+        if (runs.length > 40) runs.splice(0, runs.length - 40)
+    }
     if (g.bots[0].kind) track(g, id)
     g.move = {x: g.x, z: g.z, t: g.t, d: Math.hypot(p.x - g.x, p.z - g.z) / settings.sprint + settings.slide, id}
+    const a = g.ambush
+    if (a && !a.done && a.land !== Infinity && id === a.pad) {
+        // A quick second run can turn back into an early miss.
+        a.land = Math.max(a.land, a.from + 1.5)
+    }
+    if (a && !a.done && a.land === Infinity) {
+        a.land = id === a.pad ? Math.max(a.from + 1.5, g.t + g.move.d + .35)
+            : Math.max(a.from + 1.2, g.t + .6)
+    }
 }
 
 export function fire(g, x, clickZ, z = clickZ) {
@@ -48,7 +62,6 @@ export function fire(g, x, clickZ, z = clickZ) {
         x,
         z,
         beat, guard,
-        switched: target >= 0 && target !== guard && paddles(g).block,
         pad: g.pad,
         read: g.reads?.length,
         from: g.x,
@@ -114,4 +127,5 @@ export function tick(g, dt) {
         return false
     })
     if (g.pendingGuard != null) syncGuard(g)
+    if (g.level >= 3 && !g.done) ambush(g)
 }

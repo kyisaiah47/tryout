@@ -24,6 +24,8 @@ const cheers = {
     'FLANK THE SHIELD': ['Blocked!', 'bad', 'land'],
     'ON THE BEAT': ['Too predictable!', 'bad', 'land'],
     'BEAT BROKEN': ['Off beat!', 'big', 'hit'],
+    'KNEW YOUR ROUTE': ['They knew!', 'bad', 'you'],
+    'NEW ROUTE': ['Wrong cover!', 'big', 'ring'],
     'AIM JUST AHEAD': ['Missed', '', 'land'],
     'CLICK THE ROBOT': ['Missed', '', 'land']
 }
@@ -56,6 +58,7 @@ export function makeHud({sign, words, core, say}) {
         const at = place === 'hit' && g.burst ? [aside(g.burst.x), 4.9, g.burst.z + .5]
             // Over the lane they fired into, so cause and effect are in one place.
             : place === 'old' && g.volley ? [g.volley.x, 3.4, g.volley.z]
+            : place === 'ring' && g.ambush ? [g.ambush.x, 3.4, g.ambush.z]
             // Over the red lane they knew about, never over a player who already left it.
             : place === 'red' ? [(g.watch - 1) * 6.6, 4.5, 0]
             : place === 'core' ? [core.x - 5.6, 4.6, core.z + 1]

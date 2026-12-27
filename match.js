@@ -1,14 +1,18 @@
-import {readBeat, chooseGuard, syncGuard} from './beat.js'
+import {predictCover} from './route.js'
+import {paddles, readBeat, chooseGuard, syncGuard} from './beat.js'
 import {pads, clamp} from './rules.js'
 
 export function init(g, seed = 1, adapt = true, {level = 1, memory} = {}) {
     g.level = level
     g.memory = memory || {gaps: []}
+    g.memory.runs ??= []
+    g.restThrough = -1
     g.threwAt = null
     g.beat = readBeat(g)
     g.beats = g.offbeat = 0
     g.breakPending = false
     Object.assign(g, {
+        ambush: null, routes: {hit: 0, fooled: 0}, stageAt: 0, redAt: -Infinity,
         seed,
         adapt,
         score: 0,
@@ -30,7 +34,7 @@ export function init(g, seed = 1, adapt = true, {level = 1, memory} = {}) {
         started: false,
         history: [], opening: [], replies: [null, null, null], base: null, bluffRead: false,
         samples: 0,
-        shieldUntil: 0, pauseUntil: 0,
+        shieldUntil: 0,
         guard: -1, lastTarget: null, pendingGuard: null,
         bait: 0
     })
@@ -227,7 +231,11 @@ function predict(g) {
 
 export function hit(g, b, a) {
     if (a.beat && a.guard === b.i) {
-        g.streak = 0
+        g.streak = Math.floor(g.streak / 2)
+        // Cancel the queued lift and the one after the next throw.
+        g.restThrough = g.shots + 1
+        g.guard = -1
+        g.pendingGuard = null
         g.event = 'ON THE BEAT'
         g.beats++
         g.breakPending = true
@@ -279,8 +287,6 @@ export function hit(g, b, a) {
     g.event = fooled ? 'BAIT +150' : surprise ? 'OUTPLAY' : a.steady ? 'PRECISION' : 'DIRECT HIT';
     if (g.level >= 2) {
         g.offbeat++
-        // Switching targets without a steady aim buys a short pause in return fire.
-        if (a.switched && !a.steady && g.stage === 1) g.pauseUntil = g.t + .2
         if (g.breakPending) {
             g.score += 60
             g.breakPending = false
@@ -364,11 +370,13 @@ export function update(g, dt) {
         return
     }
     if (g.level >= 2) syncGuard(g)
+    const oldLane = g.watch
     let phase = g.stage
     while (phase < 2) {
         const deadline = phase === 0 ? 40 : 90
         if (t < deadline || g.discs.some(a => a.t < deadline)) break
         phase++
+        g.stageAt = t
         g.stage = phase
         g.volley = null;
         wave(g)
@@ -393,6 +401,7 @@ export function update(g, dt) {
             g.tell = tell(g)
         }
     }
+    if (oldLane !== g.watch) g.redAt = t
     pressure(g, dt)
     if (!(g.level >= 2)) volley(g)
     if (!phase && t < 40 && !g.claim && g.pad >= 9 && g.hits >= 3) {
@@ -410,7 +419,7 @@ export function update(g, dt) {
         if (t < b.dead) continue
         if (holdFire(g)) b.next = Math.max(b.next, t + 1.2)
         // Fooled robots do not aim while the sign says they were fooled and to throw now.
-        const resume = Math.max(g.rewardUntil || 0, g.pauseUntil || 0)
+        const resume = g.rewardUntil || 0
         if (resume > t) b.next = Math.max(b.next, resume + 1.2 + b.i * .2)
         if (t < b.next) continue
         let slow = g.clumsy > t,
@@ -495,4 +504,51 @@ export function pressure(g, dt) {
             g.penalty = lost ? 'FLANKED −' + lost : 'FLANKED'
         }
     }
+}
+
+// Seconds until the next ring. After a catch they wait longer, so one bad guess hurts but does not decide the match.
+const AGAIN = 13, CAUGHT = 32
+
+// Resolve after ordinary impacts, so a final knockout cannot launch a route attack.
+export function ambush(g) {
+    const a = g.ambush, t = g.t
+    const alive = () => g.bots.some(b => b.dead <= t)
+    if (!a || a.done) {
+        if (a && t < a.doneAt + (a.done === 'hit' ? CAUGHT : AGAIN) || t < 10 || learning(g) || t < g.stageAt + 3 ||
+            g.move || g.warning || g.hurt > t || !g.claim && g.hits >= 3 ||
+            g.rewardUntil > t || t < g.redAt + 2.5 || paddles(g).up || !alive()) return
+        const pad = predictCover(g.memory.runs, g.pad)
+        if (pad >= 0) g.ambush = {pad, ...pads[pad], from: t, land: Infinity, done: '', doneAt: 0}
+        return
+    }
+    if (a.land === Infinity) {
+        if (t < a.from + 7) return
+        a.done = 'over'
+    } else {
+        if (t < a.land) return
+        if (!alive()) {
+            a.land = t + VOLLEY.fly + .4
+            return
+        }
+        if ((g.move?.id ?? g.pad) === a.pad) {
+            a.done = 'hit'
+            g.routes.hit++
+            g.downs++
+            g.hitBy = {bot: -1, why: 'route'}
+            knock(g, 150, 20)
+            g.hurt = t + 1
+            g.lock = t + .6
+            g.hold = false
+            g.event = 'KNEW YOUR ROUTE'
+        } else {
+            a.done = 'wrong'
+            g.routes.fooled++
+            g.score += 100
+            g.clumsy = Math.max(g.clumsy || 0, t + 2.6)
+            g.event = 'NEW ROUTE'
+        }
+    }
+    a.doneAt = t
+    // Never pop up part way through a beat that began under the ring.
+    g.guard = -1
 }

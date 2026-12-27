@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {result, rank, day, take} from './booth.js'
+import {result, rank, day, take, oneLevel} from './booth.js'
 import {start} from './rules.js'
 import {init} from './match.js'
 
@@ -28,4 +28,27 @@ test('replay preserves bot position after play resumes', () => {
     let shot = take(g);
     g.bots[0].x = 200
     assert.equal(shot.bots[0].x, 0)
+})
+test('a higher level stands above any score from a lower one, and points decide inside a level', () => {
+    let rows = []
+    for (const [id, level, score] of [[1, 1, 9000], [2, 3, 100], [3, 2, 4000], [4, 2, 5000]])
+        rows = rank(rows, {day: day(), id, level, score, name: 'Kite'})
+    assert.deepEqual(rows.map(r => r.id), [2, 4, 3, 1])
+})
+test('one visitor keeps one line with their best match, also after a new name', () => {
+    let rows = rank([], {day: day(), id: 7, level: 2, score: 3000, name: 'Kite'})
+    rows = rank(rows, {day: day(), id: 7, level: 1, score: 8000, name: 'Kite'})
+    rows = rank(rows, {day: day(), id: 7, level: 2, score: 1000, name: 'Mint'})
+    assert.deepEqual(rows.map(r => [r.level, r.score, r.name]), [[2, 3000, 'Mint']])
+})
+test('one level per turn is off until asked for, and is remembered without the link', () => {
+    const kept = {}, store = {getItem: k => kept[k] ?? null, setItem: (k, v) => kept[k] = v}
+    assert.equal(oneLevel('', store), false)
+    assert.equal(oneLevel('?turn=one', store), true)
+    assert.equal(oneLevel('', store), true)
+    assert.equal(oneLevel('?turn=all', store), false)
+    assert.equal(oneLevel('', store), false)
+    const broken = {getItem() { throw Error() }, setItem() { throw Error() }}
+    assert.equal(oneLevel('?turn=one', broken), true)
+    assert.equal(oneLevel('', broken), false)
 })

@@ -12,7 +12,7 @@ function ease(t) {
 // Each sampler owns its scratch pose. Consume it before sampling again.
 const shot = {k: 0, x: 0, y: 7.4, z: 15.1, lx: 0, ly: 2.7, lz: -1.7}
 
-export function camera(kind, age) {
+export function camera(kind, age, name) {
     shot.k = 0
     shot.y = 7.4
     shot.z = 15.1
@@ -31,7 +31,8 @@ export function camera(kind, age) {
         shot.lz -= 15.5 * aim
     } else if (kind === 'level') {
         const push = ease(age / .93) * (1 - ease((age - 1.55) / (LENGTH.level - 1.55)))
-        shot.k = push
+        // Keep the same push timing, but leave room for the return to pad 1.
+        shot.k = name === 'route' ? .45 * push : push
         shot.y -= 1.3 * push
         shot.z -= 3.6 * push
         shot.ly -= .6 * push
@@ -67,9 +68,32 @@ export function robotDrop(kind, i, age, stays) {
     return robot
 }
 
-const scene = {throwAge: 99, disc: false, dx: 0, dy: 0, dz: 0, paddle: 0, bat: 0, flash: 0}
+const scene = {throwAge: 99, disc: false, dx: 0, dy: 0, dz: 0, paddle: 0, bat: 0, flash: 0, mark: null, run: null}
+const run = {x: 0, z: 4, dx: 0, dz: 0, moving: false, sliding: false}
+const mark = {pad: 8, from: .38, land: 1.67, done: null, doneAt: 1.67}
+
+// Round the right end of the starting trunk before cutting upcourt.
+// Reverse the same curve after a short skid. Direction is the velocity in m/s.
+function route(age) {
+    const back = age >= 1.1
+    const u = unit((age - (back ? 1.1 : .48)) / .56)
+    const f = back ? 1 - ease(u) : ease(u)
+    const speed = (back ? -1 : 1) * 6 * u * (1 - u) / .56
+    run.x = 3.1 * f * (2 - f)
+    run.z = 4 - 2.6 * f ** 3
+    run.dx = speed ? 6.2 * (1 - f) * speed : 0
+    run.dz = speed ? -7.8 * f * f * speed : 0
+    run.moving = speed !== 0
+    run.sliding = run.moving && u > .72
+    scene.run = run
+    if (age >= mark.from) {
+        mark.done = age >= mark.land ? 'wrong' : null
+        scene.mark = mark
+    }
+}
 
 export function trick(name, age) {
+    scene.mark = scene.run = null
     scene.throwAge = 99
     scene.disc = false
     scene.dx = scene.dy = scene.dz = 0
@@ -77,6 +101,9 @@ export function trick(name, age) {
     if (age < 0 || age >= LENGTH.level) return scene
 
     switch (name) {
+        case 'route':
+            route(age)
+            break
         case 'beat': {
             const second = age >= .8
             const clock = second ? age - .8 : age

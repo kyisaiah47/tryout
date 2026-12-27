@@ -1,6 +1,7 @@
 import {makeAthlete} from './athlete.js'
-import {take, rank, result, day, names, tone} from './booth.js'
-import {attacking, coach, watching} from './coach.js'
+import {makeAmbush} from './ambush.js'
+import {take, rank, result, day, names, tone, oneLevel, ORDER} from './booth.js'
+import {attacking, coach, watching, TRICKS} from './coach.js'
 import {makeCore} from './core3d.js'
 import {decor} from './court.js'
 import {makeHud} from './hud.js'
@@ -10,6 +11,7 @@ import {camera, heroDrop, robotDrop, trick} from './entrance-poses.js'
 import {init, guarded, VOLLEY, habit as noticed} from './match.js'
 import {kit} from './kit.js'
 import {makeProps} from './props.js'
+import {cues, makeSounds} from './sounds.js'
 import {makePennant, makeRoll, makeSign, makeWords} from './sign.js'
 import {makeVolley} from './volley.js'
 import {makeWatch} from './watch.js'
@@ -103,10 +105,11 @@ const practice = location.search.includes('practice'), demoMode = location.searc
 if (!practice) $('details').hidden = true
 let g = start()
 // Everybody starts at Level 1. ?level=2 opens a later level at once, for testing on this computer.
-const LEVELS = 2, first = clamp(Number(new URLSearchParams(location.search).get('level')) || 1, 1, LEVELS)
+const LEVELS = 3, first = clamp(Number(new URLSearchParams(location.search).get('level')) || 1, 1, LEVELS)
 let level = first
 // What the robots noticed about this visitor. It lives on this page only and is thrown away for the next one.
-let visit = {gaps: []}
+const newcomer = () => ({gaps: [], runs: [], id: Date.now(), name: names[0]})
+let visit = newcomer()
 if (!practice) init(g, Math.floor(Math.random() * 900) + 1)
 // The core stands behind the back wall, above the robots that guard it, so nothing can hide it.
 const coreAt = {x: 0, z: -15.4}, BALL = 5.35
@@ -119,6 +122,10 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const entrance = makeEntrance(calm)
 // The court stands still during a scene, but breathing and hovering go on.
 let drift = 0
+// The later levels, by the habit they teach.
+const TRICK = {2: 'beat', 3: 'route'}
+// The same moment as a still picture, for visitors who asked for less motion.
+const still = {2: {throwAge: 99, paddle: 1, bat: 0, flash: 0, mark: null, run: null}, 3: {throwAge: 99, paddle: 0, bat: 0, flash: 0, mark: {pad: 8, from: -1, land: Infinity, done: ''}, run: null}}
 const beam = bots.map(() => mesh(s, new T.CylinderGeometry(.035, .035, 1, 6), red, 0, 0, 0, false))
 
 const sparks = Array.from({length: 18}, (_, i) => mesh(s, new T.OctahedronGeometry(.15), i % 2 ? 0xffcb26 : 0xffffff, 0, 0, 0, false))
@@ -145,6 +152,7 @@ const sign = makeSign({T, group, mesh, soft}), words = makeWords({T, s})
 const pennant = makePennant({T, group, mesh}), props = makeProps({T, s, mesh, group})
 const watch = makeWatch({T, s, mesh, soft, group, oval, ring})
 const effects = group()
+const ambush = makeAmbush({T, s: effects, mesh, group})
 const volley = makeVolley({T, s: effects, mesh, group, oval, ring})
 const standee = props.standee(effects)
 const shieldPack = props.worn(0, hero.jacket), bouncePack = props.worn(2, hero.jacket)
@@ -170,7 +178,12 @@ function behind(m, bits) {
     } else mask(m.material, bits)
     m.renderOrder = 7
 }
-effects.traverse(m => { if (m.isMesh) behind(m, 1) })
+effects.traverse(m => {
+    // Outlines keep their own order.
+    const order = m.renderOrder
+    if (m.isMesh) behind(m, 1)
+    if (order > 7) m.renderOrder = order
+})
 core?.ball.traverse(m => { if (m.isMesh && !m.material.transparent) protect(m, 2) })
 const shellColors = {Spotter: 0xff8524, Captain: 0x944ae0, Shield: 0x4288ff}
 const knocked = {t: 0, hp: 9}
@@ -264,12 +277,22 @@ const board = location.search.includes('board'), live = !practice && !demoMode &
 const $id = id => document.getElementById(id)
 const roll = board ? makeRoll({T, group, mesh, camera: c}) : null
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('tryout-1') : null
+let sounds, heard = -1, single = false, told = 0, warm = 0
 let crowd = [], latest, clip = [], best = [], mark = 0, lastFrame = -1, lastPacket = 0, until = 0, ctx, current,
     idle = live, ending = 0, opened = 0, hover = null, settled = 0
 const STAY = 12000, WAIT = 20000
 try {
     crowd = JSON.parse(localStorage.getItem('court-top') || '[]').filter(x => x.day === day() && names.includes(x.name))
+    single = oneLevel(location.search, localStorage)
 } catch {
+}
+
+/** Plays what the running scene has reached. A sound that is due while the sound is off is not made up for later. */
+function hear() {
+    const {kind, age} = entrance
+    if (kind && age > heard && ctx?.state === 'running')
+        for (const x of cues(kind, TRICK[level], calm)) if (x.at > heard && x.at <= age) sounds.play(x.sound, 0, x.i)
+    heard = kind ? age : -1
 }
 
 function publish() {
@@ -284,7 +307,7 @@ function publish() {
 function reset(attract, next = {}) {
     if (attract) {
         level = first;
-        visit = {gaps: []}
+        visit = newcomer()
     }
     g = start();
     // The start screen plays by itself. It must not leave habits behind for the visitor.
@@ -309,10 +332,13 @@ function reset(attract, next = {}) {
     hud.clear()
     $id('intro').hidden = !idle;
     $id('card').hidden = true;
-    $id('who').textContent = names[0];
+    $id('home').hidden = false;
+    $id('who').textContent = visit.name;
     ended = 0;
     landed = null
     drift = 0
+    heard = -1
+    sounds?.stop()
     // Replaces whatever scene was still running.
     entrance.begin(sceneFor({attract, ...next}))
 }
@@ -340,7 +366,6 @@ if (board) {
 }
 if (live) {
     entrance.begin('welcome')
-    $id('intro').hidden = false
     $id('play').onclick = () => reset(false, {levelUp: level > 1})
     $id('wall').onclick = () => window.open('?board', 'tryoutRanking', 'popup,width=1200,height=740')
     const hush = on => {
@@ -349,7 +374,11 @@ if (live) {
         $id('loud').textContent = on ? 'Sound is on' : 'Turn sound on'
     }
     $id('sound').onclick = async () => {
-        if (!ctx) ctx = new AudioContext(); else if (ctx.state === 'running') {
+        if (!ctx) {
+            ctx = new AudioContext()
+            sounds = makeSounds(ctx, ctx.destination)
+        } else if (ctx.state === 'running') {
+            sounds.stop();
             await ctx.suspend();
             hush(false);
             return
@@ -363,18 +392,32 @@ if (live) {
         if (!current) return
         ending = performance.now() + STAY
         current.name = names[(names.indexOf(current.name) + 1) % names.length]
-        $id('who').textContent = current.name
+        visit.name = $id('who').textContent = current.name
         publish()
     }
     $id('again').onclick = () => {
         if (performance.now() <= settled) return
+        if (turnOver()) return reset(true)
         // A win opens the next level. After a loss the same level starts again.
         const levelUp = g.won && level < LEVELS
         if (levelUp) level++
         reset(false, {levelUp, replay: true})
     }
     $id('home').onclick = () => performance.now() > settled && reset(true)
+    // For the staff, who have the keyboard: L on the start screen switches "one level per turn".
+    window.addEventListener('keydown', e => {
+        if (!idle || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.key.toLowerCase() !== 'l') return
+        single = !single
+        told = performance.now() + 2600
+        try {
+            localStorage.setItem('court-turn', single ? 'one' : 'all')
+        } catch {
+        }
+    })
 }
+
+/** At a busy booth a win ends the turn, so the next in line can play. */
+const turnOver = () => single && g.won
 
 function attract() {
     if (!g.preview) g.preview = {step: 0, run: 2, shot: 1.1}
@@ -403,9 +446,10 @@ const reasons = {
 
 function showCard() {
     $id('card').hidden = false
-    const up = g.won && level < LEVELS
-    $id('again').textContent = up ? 'Level ' + (level + 1) : 'Again'
-    const beat = g.level > 1 && g.beat?.at
+    const up = g.won && level < LEVELS, over = turnOver()
+    $id('again').innerText = over ? 'New\nplayer' : up ? 'Level ' + (level + 1) : 'Again'
+    $id('home').hidden = over
+    const beat = g.level > 1 && g.beat?.at, {hit = 0, fooled = 0} = g.routes || {}
     pennant.paint({
         lead: !g.shots ? 'Everyone starts with a' : g.won ? `Level ${level} won. You are the` : g.core <= 0 ? 'The core went dark. You are the' : 'Time ran out. You are the',
         role: g.shots ? current.role : 'Warm-up',
@@ -413,7 +457,7 @@ function showCard() {
         score: g.score,
         stats: [
             [current.accuracy + '%', 'throws|that hit'],
-            beat ? [beat.toFixed(1) + ' s', 'your beat,|they learned'] : [current.median === null ? '–' : (current.median / 1000).toFixed(1) + ' s', 'reaction|time'],
+            hit + fooled ? [`${hit} of ${hit + fooled}`, 'routes they|guessed'] : beat ? [beat.toFixed(1) + ' s', 'your beat,|they learned'] : [current.median === null ? '–' : (current.median / 1000).toFixed(1) + ' s', 'reaction|time'],
             [String(current.surprises), 'times you|fooled them'],
             [current.habit, 'habit they|spotted']
         ],
@@ -440,7 +484,7 @@ function booth(ms, frameTime) {
             showing = 'Press Play to join'
         }
         if (crowd[0] && crowd[0].day !== day()) crowd = []
-        roll.paint(crowd, showing, fontsReady)
+        roll.paint(crowd, showing, fontsReady, ORDER)
         roll.update(ms / 1000, calm)
         return
     }
@@ -466,7 +510,7 @@ function booth(ms, frameTime) {
     if (!idle && g.done && !ending) {
         ending = ms + STAY
         settled = ms + 700
-        current = {...result(g), id: Date.now(), name: 'Guest'}
+        current = {...result(g), id: visit.id, name: visit.name}
         showCard()
         if (g.shots) publish()
         channel?.postMessage({replay: best})
@@ -533,6 +577,7 @@ function input(e) {
 // During a scene a click or key only skips it. It is caught before the court can see it, so it never throws.
 const skip = e => {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || !entrance.press()) return
+    if (!entrance.kind) sounds?.stop()
     e.preventDefault();
     e.stopPropagation()
     opened = performance.now()
@@ -582,8 +627,9 @@ function guide(t, dt) {
     } else if (entrance.kind === 'first') {
         // The robots land first. Then the board says which level this is.
         sign.paint(calm || entrance.age > 1.6 ? {name: 'LEVEL ' + level} : {name: 'TRYOUT'})
-    } else if (entrance.kind === 'level') sign.paint({title: 'LEVEL ' + level, text: 'New trick: <b>They learn your beat</b>'})
+    } else if (entrance.kind === 'level') sign.paint({title: 'LEVEL ' + level, text: TRICKS[level]})
     else if (g.done) sign.paint({name: 'TRYOUT'})
+    else if (told > performance.now()) sign.paint({title: 'STAFF', text: single ? 'One level per turn: <b>on</b>' : 'One level per turn: <b>off</b>'})
     else sign.paint({title: 'TRYOUT', text: 'The robots learn your habits. <b>Can you fool them?</b>'})
     sign.light(entrance.kind === 'welcome' && !calm ? entrance.age / .8 : 1)
     sign.update(t + drift, !show && !board ? 'title' : line.urgent ? 'urgent' : line.win ? 'win' : '')
@@ -649,6 +695,8 @@ function guide(t, dt) {
         words.say('Go!', 0, 'big', pads[10].x + 2.1, 1.7, pads[10].z + .4, t)
         if (ctx?.state === 'running') tone(ctx, 660, 990, .16)
     }
+    // The word goes the moment it is no longer true, so it never stands beside a robot that is throwing.
+    if (!go && g.green) words.drop('Go!')
     g.green = go
     if (shaft.visible) shaft.material.opacity = !go ? .34 : calm ? .6 : .55 + .12 * Math.sin(t * 6)
     const seen = habit(g), watchingVolley = g.volley && (!g.volley.done || t < g.volley.doneAt + 2.4), left = (g.rewardUntil || 0) - t
@@ -691,12 +739,15 @@ function draw(ms) {
     }
     if (entrance.holds) {
         // A slow first frame, while the page loads, must not eat the scene.
-        const part = Math.min(dt, .05)
+        // Nor does it begin before the page draws evenly.
+        if (warm < 3) warm = dt > 0 && dt < .034 || ms - began > 1500 ? warm + 1 : 0
+        const part = warm < 3 ? 0 : Math.min(dt, .05)
         drift += part
+        hear()
         if (entrance.step(part)) opened = ms
     }
     booth(ms, dt)
-    const scene = entrance.kind, moment = entrance.age, act = scene === 'level' ? calm ? {throwAge: 99, paddle: 1, bat: 0, flash: 0} : trick('beat', moment) : null
+    const scene = entrance.kind, moment = entrance.age, act = scene === 'level' ? calm ? still[level] : trick(TRICK[level], moment) : null
     let t = g.t, impact = g.burst, age = impact ? t - impact.t : 99
     if (impact && g.lastImpact !== impact) {
         g.lastImpact = impact;
@@ -709,7 +760,7 @@ function draw(ms) {
     const mix = (a, b) => a + (b - a) * ended, side = g.x - 2.25
     c.position.set(mix(g.x * .18, side), mix(CAMERA.y + kick * .5, 4.3), mix(CAMERA.z + .7 + kick, g.z + 9))
     c.lookAt(mix(g.x * .18, side), mix(CAMERA.look, 2.95), mix(-1.7, g.z))
-    const shot = scene && !calm ? camera(scene, moment) : null
+    const shot = scene && !calm ? camera(scene, moment, TRICK[level]) : null
     haze.visible = scene === 'first' && !calm
     haze.material.opacity = shot ? Math.min(1, shot.k * 2) : 0
     if (shot?.k) {
@@ -719,13 +770,14 @@ function draw(ms) {
     // With reduced motion the camera stays where it is and the picture fades in.
     canvas.style.opacity = calm && scene ? Math.min(1, moment / .45).toFixed(2) : ''
     c.updateMatrixWorld()
-    hero.root.position.set(g.x, 0, g.z)
+    const jog = act?.run
+    hero.root.position.set(jog ? jog.x : g.x, 0, jog ? jog.z : g.z)
     if (t < thrownAt) thrownAt = -9
     for (const d of g.discs) thrownAt = Math.max(thrownAt, d.t)
     const to = g.move && pads[g.move.id]
     hero.pose({
-        t: t + drift, dt, pack: g.gear === 'Shield' || g.gear === 'Bounce', peek: g.peek, moving: !!g.move, sliding: !!g.slide,
-        dx: to ? to.x - g.move.x : 0, dz: to ? to.z - g.move.z : -1,
+        t: t + drift, dt, pack: g.gear === 'Shield' || g.gear === 'Bounce', peek: g.peek, moving: jog ? jog.moving : !!g.move, sliding: jog ? jog.sliding : !!g.slide,
+        dx: jog ? jog.dx : to ? to.x - g.move.x : 0, dz: jog?.moving ? jog.dz : to ? to.z - g.move.z : -1,
         throwAge: act ? act.throwAge : g.done ? 99 : t - thrownAt, hurtAge: g.hitAt && t >= g.hitAt ? t - g.hitAt : 99,
         won: !!g.done && !!g.won, lost: !!g.done && !g.won
     })
@@ -760,6 +812,7 @@ function draw(ms) {
         let f = clamp(g.remaining / .66, 0, 1)
         incoming[4].position.set(g.x + (x - g.x) * f, 1 + 2 * f, g.z + (z - g.z) * f)
     }
+    ambush.update(act ? moment : t, act ? act.mark : g.done ? null : g.ambush, g.bots, calm)
     const v = g.volley, volleyPose = volley.update(t, g, calm)
     const seen = habit(g)
     bots.forEach((a, i) => {
@@ -893,6 +946,10 @@ function draw(ms) {
         const shot = g.volley && !g.volley.done && g.volley.land - t < VOLLEY.fly && g.volley.land
         if (shot && shot !== g.fired) tone(ctx, 620, 95, .3)
         g.fired = shot || g.fired
+        // The ring, and how it ends.
+        const a = g.ambush, stage = a && a.from + a.done
+        if (stage && stage !== g.rung && a.done !== 'over') sounds.play(a.done === 'hit' ? 'bat' : a.done ? 'miss' : 'mark')
+        g.rung = stage || g.rung
         for (const b of g.bots) if (b.dead <= t && b.next - t < .65 && b.called !== b.next) {
             tone(ctx, 480, 145, .19);
             b.called = b.next
@@ -902,7 +959,27 @@ function draw(ms) {
     requestAnimationFrame(draw)
 }
 
-requestAnimationFrame(draw)
+let began = 0
+/** Prepares every picture and shader first, also those for later, so nothing stutters once the player starts to fall. */
+async function open() {
+    try {
+        await document.fonts?.load('400 40px Lilita')
+        await r.compileAsync(s, c)
+        const off = []
+        s.traverse(m => {
+            if (!m.visible) off.push(m)
+            m.visible = true
+        })
+        r.render(s, c)
+        for (const m of off) m.visible = false
+    } catch (e) {
+        console.warn('Warm-up skipped', e)
+    }
+    began = performance.now()
+    if (live) $id('intro').hidden = !idle
+    requestAnimationFrame(draw)
+}
+open()
 
 /** Where things are on screen, 0 to 1, for the scripted player. */
 window.readScene = () => ({
@@ -925,6 +1002,9 @@ window.readScene = () => ({
     scene: entrance.kind,
     sceneAge: entrance.age,
     paddles: paddles(g),
+    ambush: g.ambush && {pad: g.ambush.pad, done: g.ambush.done, land: g.ambush.land},
+    routes: g.routes,
+    single,
     beats: g.beats || 0,
     offbeat: g.offbeat || 0,
     idle,

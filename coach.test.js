@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {start, move, fire, tick, pads} from './rules.js'
 import {init, guarded, lesson} from './match.js'
-import {coach, escape, feint, safe, READ} from './coach.js'
+import {attacking, coach, escape, feint, safe, READ, TRICKS} from './coach.js'
+import {paddles} from './beat.js'
 import {makeHud} from './hud.js'
 
 const plain = s => s.replace(/<[^>]+>/g, '')
@@ -296,4 +297,74 @@ test('the sign never calls for a throw while the player is hurt or a robot is ai
     g.hurt = 0
     g.bots.forEach(b => Object.assign(b, {dead: 0, next: g.t + .3}))
     assert.notEqual(coach(g).id, 'strike')
+})
+
+/** A visitor at a later level, with the habits they brought along. Keeps every frame of the sign. */
+function later(seed, level) {
+    const g = start(), lines = [], frames = []
+    init(g, seed, true, {level, memory: {gaps: Array(8).fill(1.1), runs: [3, 9, 3, 9, 3, 9, 3, 9]}})
+    let shot = .5, run = 3, n = 0, last
+    while (!g.done) {
+        const line = coach(g)
+        if (line.text !== (last?.html || '')) {
+            if (last) last.shown = g.t - last.at
+            last = line.text ? {id: line.id, html: line.text, text: plain(line.text), at: g.t} : null
+            if (last) lines.push(last)
+        }
+        frames.push({t: g.t, id: g.coach.words.id, target: line.pad ?? -1, line: line.id, go: line.id === 'core' && !!line.safe, ring: g.ambush && !g.ambush.done ? g.ambush.pad : -1, aimed: g.bots.some(b => attacking(g, b))})
+        g.event = ''
+        if (g.t > run && !g.move) {
+            const to = n++ % 3 ? 3 + 6 * (n % 2) : escape(g)
+            // Only the sign sends this visitor to the core, and only at Go.
+            if (line.id !== 'core') move(g, !g.claim && to > 8 ? 6 : to)
+            else if (line.safe) move(g, 10)
+            run = g.t + (line.id === 'core' ? .5 : 3)
+        }
+        // Every other visitor waits for the paddles to go down.
+        const b = seed % 2 && paddles(g).up ? null : g.bots.find(b => b.dead <= g.t && !guarded(g, b))
+        if (b && g.t > shot) {
+            fire(g, b.x, b.z)
+            shot = g.t + 1.1
+        }
+        tick(g, 1 / 60)
+    }
+    return {g, lines, frames}
+}
+
+test('one message at a time: neither "Go!" nor a throwing robot shares the screen with a line about throwing', () => {
+    let go = 0, aimed = 0, beat = 0
+    for (const level of [2, 3]) for (let seed = 1; seed <= 20; seed++) for (const f of later(seed, level).frames) {
+        go += f.go
+        aimed += f.aimed
+        beat += f.id === 'beat'
+        assert.ok(!(f.go && f.aimed), `${level} ${seed} ${f.t} Go! during a throw`)
+        if (f.go) assert.ok(!['beat', 'onbeat', 'offbeat', 'newroute'].includes(f.id), `${level} ${seed} ${f.t} ${f.id}`)
+        if (f.aimed) assert.ok(!['beat', 'offbeat', 'newroute'].includes(f.id), `${level} ${seed} ${f.t} ${f.id}`)
+    }
+    assert.ok(go > 100 && aimed > 100 && beat > 100, [go, aimed, beat].join())
+})
+
+test('later levels keep the sign short and rare, and name their own trick', () => {
+    for (const level of [2, 3]) for (let seed = 1; seed <= 20; seed++) {
+        const {lines} = later(seed, level)
+        assert.equal(lines[0].html, TRICKS[level])
+        assert.ok(lines.length <= 16, level + ' ' + seed + ' ' + lines.length + lines.map(l => '\n' + l.at.toFixed(1) + ' ' + l.text).join(''))
+        for (const l of lines) {
+            assert.ok(l.text.split(' ').length <= 9 && l.text.length <= 48, l.text)
+            // Only danger or an open core may cut a line about throwing short.
+            if (!['beat', 'onbeat', 'offbeat', 'newroute'].includes(l.id)) assert.ok((l.shown ?? READ) >= READ - .001, l.text + ' ' + l.shown)
+        }
+    }
+})
+
+test('Level 3 explains the red ring, and the arrow never points into it', () => {
+    let rings = 0, told = 0
+    for (let seed = 1; seed <= 20; seed++) {
+        const {lines, frames} = later(seed, 3), seen = frames.filter(f => f.ring >= 0)
+        rings += !!seen.length
+        told += lines.some(l => l.id === 'ring')
+        for (const f of seen) assert.notEqual(f.target, f.ring, seed + ' ' + f.t + ' ' + f.line)
+    }
+    assert.ok(rings >= 18, rings + ' of 20 saw a ring')
+    assert.ok(told >= rings - 1, told + ' of ' + rings + ' were told')
 })
