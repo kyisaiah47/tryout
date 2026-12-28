@@ -104,7 +104,11 @@ function wanted(g, m) {
     if (g.stage === 1 && g.core > 0 && (t < 43.5 || t < 50 && !m.said.has('drain'))) return {id: 'hold', topic: 'drain', text: 'Every robot throw drains the core. <b>Hit them first!</b>', core: true}
     // Once, when more than half of the power is gone. It asks for a throw, so it never starts under fire.
     if (g.stage && g.core < 50 && g.core > 0 && (m.words.id === 'low' || !m.said.has('low') && !(g.hurt > t) && !near.some(([b]) => attacking(g, b))))
-        return {id: 'low', text: 'Core low! <b>Hit robots before they throw</b>', bot: open?.[1]}
+        return {id: 'low', text: g.stage === 2 ? 'Core low! <b>If it goes dark, you lose</b>' : 'Core low! <b>Hit robots before they throw</b>', bot: open?.[1]}
+
+    // What the last round is about. A dark core cannot be lit again, so from then on only points are left.
+    if (g.stage === 2 && g.core > 0 && !g.trapReady && !m.said.has('low') && (m.words.id === 'stake' || !m.said.has('stake'))) return {id: 'stake', text: 'Last round! <b>If the core goes dark, you lose</b>', bot: open?.[1]}
+    if (g.stage && !(g.core > 0) && (m.words.id === 'dark' || !m.said.has('dark'))) return {id: 'dark', text: 'Core lost! <b>Play on for points</b>', bot: open?.[1]}
 
     // Later levels have one new thing to learn, so it speaks first: the ring and where to run, then the paddles.
     // A line that sends somebody to throw waits while a robot is throwing.
@@ -205,7 +209,7 @@ const same = (a, b) => a === b || leaving.has(a) && leaving.has(b)
 const yields = new Set(['beat', 'onbeat', 'offbeat', 'newroute'])
 const NONE = {id: '', text: '', at: -9}
 // What the core needs can wait. A danger takes the sign from these lines at once.
-const gives = new Set(['mine', 'hold', 'low'])
+const gives = new Set(['mine', 'hold', 'low', 'stake', 'dark'])
 export const danger = line => !!line.urgent || line.id === 'switch' || line.id === 'ring' || /^ouch/.test(line.id)
 /** Seconds the power bar keeps the sign when a throw drains the core for the first time. */
 export const BLINK = 1.4
@@ -257,13 +261,15 @@ function speak(g, m, next) {
 }
 
 export function coach(g) {
-    const m = g.coach ??= {said: new Set(), again: new Set(), words: NONE, blocked: 0, moved: 0, threw: 0, shots: 0, changes: 0}
+    const m = g.coach ??= {said: new Set(), again: new Set(), words: NONE, blocked: 0, moved: 0, threw: 0, shots: 0, changes: 0, held: 0}
     if (g.event === 'FLANK THE SHIELD') m.blocked = g.t + 2.2
     if (g.event === 'THEY SAW IT COMING') g.hush = g.t + 1.35
     if (g.event === 'ON THE BEAT') m.batted = g.t
     if (g.event === 'BEAT BROKEN') m.broke = g.t
     if (g.event === 'NEW ROUTE') m.lost = g.t
     if (g.shots !== m.shots) {
+        // Throws while the core is theirs to hold. The losing card shows this number.
+        if (g.stage === 1) m.held += g.shots - m.shots
         m.shots = g.shots;
         m.threw = g.t
     }

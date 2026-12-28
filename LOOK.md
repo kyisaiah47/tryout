@@ -156,6 +156,15 @@ One new AI reviewer, stills only, no sound, nothing explained. The question was:
 
 * **Answer:** "Robot throws drained the core. Next time I'd hit the robots winding up (red glow) first and get hit less." That is the real cause. It gave the explanation 7 of 10 and suspected the core about 40 seconds before the end.
 * **Opening move:** Play reads as one continuous camera move, not a reload.
-* **Still open:** the "-5" is small beside a fast collapse. "You are the Playmaker" and a high score can read like a win on a losing card. Round three never says that a dark core matters. Robots flying across the title sign distract.
+* **Open at that point, changed afterwards:** the "-5" was small beside a fast collapse. "You are the Playmaker" and a high score could read like a win on a losing card. Round three never said that a dark core matters. Robots flying across the title sign distracted.
+
+**The two result cards, after the change.** Two new AI reviewers, one after the other, one still of a losing and one of a winning card, no context.
+
+| Reviewer | Loss read as a loss | Win read as a win | Told apart | What they said |
+|---|---|---|---|---|
+| 1 | 9 of 10 | 10 of 10 | 9 of 10 | The tip said to throw more, next to "100% throws that hit". It did not fit |
+| 2, after the tip and the number changed | 9 of 10 | 10 of 10 | 9 of 10 | "Robots kept throwing", so "throw more in round 2". The 6 throws support it, but nothing says whether 6 is low |
+
+Still open: a newcomer does not know what a core is until they have played, and "Playmaker" sounds like praise on a losing card.
 
 The scores of rounds 18 to 25 belong to the build before the levels.

@@ -217,7 +217,7 @@ In round 2 every robot throw takes 5 power from the core, also when it misses. A
 |---|---|---|
 | Taking the core | "The core is yours! Keep its light on" | "Hold" also means the mouse action here. Our own reason |
 | Start of round 2 | "Every robot throw drains the core. Hit them first!" | [O] [P] |
-| First drain, one time | "-5" at the core, the bar blinks | [R] near the source |
+| Every drain | A large "-5" beside the core, the bar blinks | [R] near the source |
 | Core under half, once | "Core low! Hit robots before they throw" | [O]. The "under half" moment is our own choice |
 | Losing card | The biggest cause in this match and one thing to try | [O] [P] [Q] [R] |
 

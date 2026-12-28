@@ -1,17 +1,17 @@
 import {makeAthlete} from './athlete.js'
 import {makeAmbush} from './ambush.js'
-import {take, rank, result, loss, day, names, tone, oneLevel, ORDER} from './booth.js'
+import {take, rank, result, loss, day, names, oneLevel, ORDER} from './booth.js'
 import {attacking, coach, watching, TRICKS} from './coach.js'
 import {makeCore} from './core3d.js'
 import {decor} from './court.js'
 import {makeHud} from './hud.js'
 import {paddles} from './beat.js'
 import {makeEntrance, sceneFor, QUIET} from './entrance.js'
-import {camera, robotDrop, trick, blend, jog, leave, ease, GLIDE, LEAVE, REST, TITLE, TITLE_SIGN} from './entrance-poses.js'
+import {camera, robotDrop, trick, blend, jog, leave, ease, vault, BEHIND, GLIDE, LEAVE, REST, TITLE, TITLE_SIGN} from './entrance-poses.js'
 import {init, guarded, VOLLEY, habit as noticed} from './match.js'
 import {kit} from './kit.js'
 import {makeProps} from './props.js'
-import {cues, makeSounds} from './sounds.js'
+import {cues, loadSounds, makeSounds} from './sounds.js'
 import {makePennant, makeRoll, makeSign, makeWords} from './sign.js'
 import {makeVolley} from './volley.js'
 import {makeWatch} from './watch.js'
@@ -325,12 +325,15 @@ try {
 } catch {
 }
 
+/** One sound of the match. Silent while the sound is off or its file is still on the way. */
+const sound = name => { if (ctx?.state === 'running') sounds?.now(name) }
+
 /** Plays what the running scene has reached. A sound that is due while the sound is off is not made up for later. */
 function hear() {
     const {kind, age} = entrance
     if (kind !== heardKind) heard = -1
     heardKind = kind
-    if (kind && age > heard && ctx?.state === 'running')
+    if (kind && age > heard && sounds && ctx?.state === 'running')
         for (const x of cues(kind, TRICK[level], calm)) if (x.at > heard && x.at <= age) sounds.play(x.sound, 0, x.i)
     heard = kind ? age : -1
 }
@@ -423,19 +426,29 @@ if (live) {
         $id('sound').setAttribute('aria-pressed', on)
         $id('loud').textContent = on ? 'Sound is on' : 'Turn sound on'
     }
+    let loading, taps = 0
     $id('sound').onclick = async () => {
+        const tap = ++taps
         if (!ctx) {
             ctx = new AudioContext()
-            sounds = makeSounds(ctx, ctx.destination)
+            loading = loadSounds(ctx).then(recording => { sounds = makeSounds(ctx, ctx.destination, recording) })
         } else if (ctx.state === 'running') {
-            sounds.stop();
+            sounds?.stop();
             await ctx.suspend();
             hush(false);
             return
         }
         await ctx.resume();
-        tone(ctx, 440, 880);
         hush(true)
+        try {
+            await loading
+            if (tap === taps) sound('on')
+        } catch {
+            // No file, no sound. The next tap tries again.
+            ctx?.close();
+            ctx = undefined
+            hush(false)
+        }
     }
     // One tap turns the name tag over to the next name. Nobody types at a booth.
     $id('nick').onclick = () => {
@@ -498,13 +511,16 @@ function showCard() {
     $id('home').hidden = over
     const beat = g.level > 1 && g.beat?.at, {hit = 0, fooled = 0} = g.routes || {}
     pennant.paint({
-        lead: !g.shots ? 'Everyone starts with a' : g.won ? `Level ${level} won. You are the` : g.core <= 0 ? 'The core went dark. You are the' : 'Time ran out. You are the',
-        role: g.shots ? current.role : 'Warm-up',
+        outcome: g.won ? 'won' : lost ? 'lost' : '',
+        title: g.won ? 'You won!' : !lost ? 'Warm-up' : g.core <= 0 ? 'Core lost' : 'Time’s up',
+        icon: g.won ? 'won' : !lost ? 'Warm-up' : g.core <= 0 ? 'core' : 'time',
+        lead: g.won ? `Level ${level}. You are the ${current.role}` : 'Everyone starts here',
+        role: `Play style: ${current.role}`,
         why: lost ? lost.why : g.shots ? reasons[current.role] : 'Click a robot to throw. That is all you need to start.',
         next: lost?.next,
         score: g.score,
         stats: [
-            [current.accuracy + '%', 'throws|that hit'],
+            lost?.stat || [current.accuracy + '%', 'throws|that hit'],
             hit + fooled ? [`${hit} of ${hit + fooled}`, 'routes they|guessed'] : beat ? [beat.toFixed(1) + ' s', 'your timing,|they learned'] : [current.median === null ? '–' : (current.median / 1000).toFixed(1) + ' s', 'reaction|time'],
             [String(current.surprises), 'times you|fooled them'],
             [current.habit, 'habit they|spotted']
@@ -574,7 +590,7 @@ function booth(ms, frameTime) {
         showCard()
         if (g.shots) publish()
         channel?.postMessage({replay: best})
-        if (ctx?.state === 'running') tone(ctx, 330, g.won ? 1320 : 165, .48)
+        sound(g.won ? 'win' : 'lose')
     }
     if (ending) $id('ring').style.setProperty('--left', clamp((ending - ms) / STAY, 0, 1).toFixed(3))
     if (ending && ms >= ending || !idle && !g.started && !entrance.holds && ms - opened > WAIT) reset(true)
@@ -629,7 +645,7 @@ function input(e) {
         g.hold = true
     } else if (at.bot !== undefined) {
         g.started = true;
-        if (ctx?.state === 'running' && g.t >= g.lock) tone(ctx, 720, 190, .1)
+        if (g.t >= g.lock) sound('throw')
         fire(g, at.x, at.z)
     }
 }
@@ -702,7 +718,7 @@ function guide(t, dt) {
     else if (entrance.kind === 'level') sign.paint({title: 'LEVEL ' + level, text: TRICKS[level]})
     else sign.paint({name: 'TRYOUT'})
     sign.light(entrance.kind === 'welcome' && !calm ? entrance.age / .8 : 1)
-    sign.update(air, empty() || demo || g.demo || !show && !board ? 'title' : line.urgent ? 'urgent' : line.win ? 'win' : '')
+    sign.update(air, g.done && !g.won ? '' : empty() || demo || g.demo || !show && !board ? 'title' : line.urgent ? 'urgent' : line.win ? 'win' : '')
     g.event = ''
     words.update(t, c, calm)
     if (g.done) words.clear()
@@ -765,7 +781,7 @@ function guide(t, dt) {
     if (go && !g.green) {
         // The sign says to wait for this word.
         words.say('Go!', 0, 'big', pads[10].x + 2.1, 1.7, pads[10].z + .4, t)
-        if (ctx?.state === 'running') tone(ctx, 660, 990, .16)
+        sound('go')
     }
     // The word goes the moment it is no longer true, so it never stands beside a robot that is throwing.
     if (!go && g.green) words.drop('Go!')
@@ -788,7 +804,7 @@ function guide(t, dt) {
         state: g.stage && g.core <= 0 ? 'lost' : g.claim ? 'held' : g.hits >= 3 ? 'open' : 'locked',
         power: g.core,
         hits: Math.min(3, g.hits),
-        shake: g.claim && g.hitAt ? t - g.hitAt : -1
+        shake: g.claim && hud.drainAt > 0 ? t - hud.drainAt : -1
     })
     document.body.classList.toggle('hurt', show && t - g.hitAt < .45)
 }
@@ -836,7 +852,7 @@ function draw(ms) {
     if (impact && g.lastImpact !== impact) {
         g.lastImpact = impact;
         g.freeze = ms + 48;
-        if (ctx?.state === "running" && !idle) tone(ctx, 570, 1110)
+        if (!idle) sound('hit')
     }
     let kick = !calm && age < .2 ? Math.cos(age * 25) * (.2 - age) : 0
     // At the end the camera walks up to the player, and the result drops in beside them.
@@ -921,12 +937,13 @@ function draw(ms) {
             beam[i].visible = incoming[i].visible = false
             tumbling(i, false)
             a.visible = true
-            a.scale.setScalar(1.2)
             a.rotation.set(0, 0, 0)
-            a.position.set(old.x, old.y + leave(glide.age, old.falls), old.z)
+            const off = leave(glide.age, old.falls)
+            a.scale.set(1.2, 1.2 * off.tuck, 1.2)
+            a.position.set(old.x, old.y + off.y, old.z + (BEHIND - old.z) * off.back)
             a.children[0].material.color.setHex(shellColors[old.kind] || red)
             dressed[i].show(old.kind, {t, hp: 9})
-            return void Object.assign(here, {show: true, falls: old.falls, kind: old.kind, x: old.x, y: a.position.y, z: old.z})
+            return void Object.assign(here, {show: true, falls: old.falls, kind: old.kind, x: old.x, y: a.position.y, z: a.position.z})
         }
         here.show = false
         beam[i].visible = !aiming && !!b && a.visible && b.next - t < .65 && !g.done
@@ -971,12 +988,17 @@ function draw(ms) {
             // The ones that only say hello land in the lanes the first robot leaves free.
             if (b.dead > t) a.position.x = [-6.6, 0, 6.6].filter(x => Math.abs(x - g.bots[0].x) > 3)[i - 1] ?? 6.6
             a.position.y += drop.y
+            a.position.z += (BEHIND - a.position.z) * drop.back
         }
         // After a skip it lands from where it was, or comes in quickly if it had not shown up yet.
         if (moving && !glide.fresh) {
             const k = 1 - ease(way)
             if (old.show && old.kind === b.kind) a.position.lerp(aim.set(old.x, old.y, old.z), k)
-            else a.position.y += 12 * k
+            else {
+                const over = vault(k)
+                a.position.y += over.y
+                a.position.z += (BEHIND - a.position.z) * over.back
+            }
         }
         Object.assign(here, {show: true, falls: false, kind: b.kind, x: a.position.x, y: a.position.y, z: a.position.z})
         if (act && !i) a.rotation.x = -.35 * act.flash
@@ -993,7 +1015,7 @@ function draw(ms) {
         })
     })
     // guide() uses up the event, so the sound of a hit is decided first.
-    if (['TAGGED', 'FLANKED'].includes(g.event) && ctx?.state === 'running' && !idle) tone(ctx, 180, 70, .21)
+    if (['TAGGED', 'FLANKED'].includes(g.event) && !idle) sound('hurt')
     if (!practice) guide(t, dt)
     else {
         sign.paint({title: 'TRYOUT', text: 'Practice court. <b>Throw at anything</b>', turn: fontsReady})
@@ -1065,21 +1087,21 @@ function draw(ms) {
     react(t, g.discs, g.bots, impact, air)
     if (ctx?.state === 'running' && !idle && !g.done) {
         if (g.move && !g.slide && t > (g.stepAt || 0)) {
-            tone(ctx, 130, 45, .078);
+            sound('step')
             g.stepAt = t + .22
         }
-        if (g.warning && !g.warned) tone(ctx, 370, 680, .22)
+        if (g.warning && !g.warned) sound('warning')
         g.warned = g.warning
         // The whole team fires at once.
         const shot = g.volley && !g.volley.done && g.volley.land - t < VOLLEY.fly && g.volley.land
-        if (shot && shot !== g.fired) tone(ctx, 620, 95, .3)
+        if (shot && shot !== g.fired) sound('volley')
         g.fired = shot || g.fired
         // The ring, and how it ends.
         const a = g.ambush, stage = a && a.from + a.done
-        if (stage && stage !== g.rung && a.done !== 'over') sounds.play(a.done === 'hit' ? 'bat' : a.done ? 'miss' : 'mark')
+        if (stage && stage !== g.rung && a.done !== 'over') sounds?.play(a.done === 'hit' ? 'bat' : a.done ? 'miss' : 'mark')
         g.rung = stage || g.rung
         for (const b of g.bots) if (b.dead <= t && b.next - t < .65 && b.called !== b.next) {
-            tone(ctx, 480, 145, .19);
+            sound('windup')
             b.called = b.next
         }
     }

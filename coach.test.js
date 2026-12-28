@@ -7,7 +7,7 @@ import {paddles} from './beat.js'
 import {makeHud} from './hud.js'
 
 // A danger takes the sign from these at once. Cut before it could be read, a line may come back once.
-const cut = new Set(['mine', 'hold', 'low'])
+const cut = new Set(['mine', 'hold', 'low', 'stake', 'dark'])
 const plain = s => s.replace(/<[^>]+>/g, '')
 
 function match(seed, throws = true) {
@@ -47,14 +47,14 @@ test('every instruction is short and stays long enough to read', () => {
         assert.ok(l.text.split(' ').length <= 9, l.text)
         assert.ok(l.text.length <= 50, l.text)
         // An order that has been followed may go early, and a danger may cut what the core needs.
-        if (!/^(Move!|Run to a gadget|Click the robot|The core is yours|Every robot throw|Core low)/.test(l.text)) assert.ok((l.shown ?? READ) >= READ - .001, l.text + ' ' + l.shown)
+        if (!/^(Move!|Run to a gadget|Click the robot|The core is yours|Every robot throw|Core low|Core lost|Last round)/.test(l.text)) assert.ok((l.shown ?? READ) >= READ - .001, l.text + ' ' + l.shown)
     }
 })
 test('the sign speaks rarely: nothing twice in a match, and no line starts before the last could be read', () => {
     for (let seed = 1; seed <= 30; seed++) {
         const {lines} = match(seed), said = lines.filter(l => l.id !== 'throw' && !(cut.has(l.id) && l.shown < READ)).map(l => l.text)
         assert.equal(new Set(said).size, said.length, seed + ' ' + said.join(' | '))
-        for (let i = 1; i < lines.length; i++) if (!/^(throw|mine|hold|low)$/.test(lines[i - 1].id)) assert.ok(lines[i].at - lines[i - 1].at >= READ - .001, seed + ' ' + lines[i].text)
+        for (let i = 1; i < lines.length; i++) if (!/^(throw|mine|hold|low|stake|dark)$/.test(lines[i - 1].id)) assert.ok(lines[i].at - lines[i - 1].at >= READ - .001, seed + ' ' + lines[i].text)
         assert.ok(lines.length <= 16, seed + ' ' + lines.length)
         assert.ok(lines.filter(l => l.at < 45).length <= 10, seed + ' ' + lines.filter(l => l.at < 45).length)
     }
@@ -355,7 +355,7 @@ test('later levels keep the sign short and rare, and name their own trick', () =
         for (const l of lines) {
             assert.ok(l.text.split(' ').length <= 9 && l.text.length <= 50, l.text)
             // Only danger or an open core may cut a line about throwing short.
-            if (!['beat', 'onbeat', 'offbeat', 'newroute', 'mine', 'hold', 'low'].includes(l.id) && !/^(Move!|Run to a gadget)/.test(l.text)) assert.ok((l.shown ?? READ) >= READ - .001, l.text + ' ' + l.shown)
+            if (!['beat', 'onbeat', 'offbeat', 'newroute', 'mine', 'hold', 'low', 'stake', 'dark'].includes(l.id) && !/^(Move!|Run to a gadget)/.test(l.text)) assert.ok((l.shown ?? READ) >= READ - .001, l.text + ' ' + l.shown)
         }
     }
 })
@@ -456,11 +456,39 @@ test('the sign goes on as soon as the robot is hit, together with the arrow', ()
     })
 })
 
-test('the first drain floats its real cost at the core once, and only then the bar blinks', () => {
+test('every loss of power floats its real cost beside the core, and only the first drain makes the bar blink', () => {
     const said = [], blinks = []
     const hud = makeHud({sign: {paint: s => blinks.push(!!s.goal?.blink)}, core: {x: 0, z: -5}, say: {}, words: {clear() {}, say: (...a) => said.push(a)}})
     const g = watch(2, 1, 2.4, (g, line) => hud.board(g, line))
-    assert.equal(said.length, 1)
-    assert.deepEqual(said[0].slice(0, 3), ['−' + g.drained.first, 0, 'drain'])
+    assert.ok(said.length > 5 && said.every(w => w[2] === 'drain'))
+    assert.ok(said.some(w => w[0] === '−' + g.drained.first))
+    const sum = said.reduce((n, w) => n + Number(w[0].slice(1)), 0)
+    assert.ok(Math.abs(sum - g.drained.throws - g.drained.hits) < 3, sum + ' ' + JSON.stringify(g.drained))
     assert.ok(blinks.filter(Boolean).length > 20 && blinks.filter(Boolean).length < 90)
+})
+
+test('round three says that a dark core loses the match, in words and on the sign', () => {
+    let said = 0, dark = 0, all = 0, gone = 0
+    for (const level of [1, 2, 3]) for (const pace of [1.1, 2.4]) for (let seed = 1; seed <= 12; seed++) {
+        const goals = [], ids = new Set()
+        const hud = makeHud({sign: {paint: s => s.goal?.hp && goals.push(s.goal.core)}, core: {x: 0, z: -5}, say: {}, words: {clear() {}, say() {}}})
+        let lit = false, out = false
+        const g = watch(seed, level, pace, (g, line) => {
+            hud.board(g, line)
+            const w = g.coach.words
+            if (w.at === g.t) ids.add(w.id)
+            if (w.at === g.t && w.id === 'stake') assert.ok(g.stage === 2 && g.core > 0)
+            if (w.at === g.t && w.id === 'dark') assert.ok(!(g.core > 0) && !g.done)
+            lit ||= g.stage === 2 && g.core > 0
+            out ||= g.stage > 0 && !(g.core > 0) && g.t < 125
+        })
+        if (g.stage < 2) continue
+        assert.ok(goals.length && goals.every(c => c >= 0 && c <= 100))
+        all += lit
+        said += lit && (ids.has('stake') || ids.has('low'))
+        gone += out
+        dark += out && ids.has('dark')
+    }
+    assert.ok(said >= all * .8, said + ' of ' + all)
+    assert.ok(gone > 5 && dark >= gone * .8, dark + ' of ' + gone)
 })

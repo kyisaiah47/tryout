@@ -131,3 +131,7 @@ This license is copied below, and is also available with a FAQ at:
 http://scripts.sil.org/OFL
 
 The full text of the SIL Open Font License 1.1 is printed above.
+
+----
+
+Sound effects (sounds.flac): AI-made with Codex Sound by OpenAI for this game.

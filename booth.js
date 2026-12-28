@@ -41,7 +41,16 @@ export function loss(g) {
     }
     const {throws, hits, late, times, why} = g.drained
     if (late && late >= Math.max(throws, hits)) return {cause: 'late', why: 'Your core started at 40%.', next: 'Next time, take it in round 1.'}
-    if (throws >= hits) return {cause: 'throws', why: 'Their throws drained your core.', next: 'Next time, hit them before they throw.'}
+    if (throws >= hits) {
+        // The tip never contradicts the numbers beside it: only a player who missed a lot hears about aim.
+        const {accuracy, median} = result(g)
+        const card = {cause: 'throws', why: 'Robots kept throwing, and that drained your core.'}
+        if (accuracy < 60) return {...card, next: 'Next time, click right on the robots.'}
+        if (median > 1200) return {...card, next: 'Next time, throw as soon as they appear.'}
+        // Perfect aim says nothing here. The number that lost the match stands on the card instead.
+        const held = g.coach?.held || 0
+        return {...card, next: 'Next time, stop them: throw more in round 2.', stat: [String(held), `throw${held === 1 ? '' : 's'} in|round 2`]}
+    }
     const most = Object.keys(why).sort((a, b) => why[b] - why[a])[0], all = g.downs
     return {
         cause: 'hits',
@@ -150,18 +159,4 @@ export function take(g) {
         claim,
         hold
     }
-}
-
-export function tone(ctx, f, to, d = .12) {
-    const a = ctx.createOscillator(), v = ctx.createGain(), t = ctx.currentTime
-    a.type = 'sine';
-    a.frequency.setValueAtTime(f, t);
-    a.frequency.exponentialRampToValueAtTime(to, t + d)
-    v.gain.setValueAtTime(.0001, t);
-    v.gain.exponentialRampToValueAtTime(.074, t + .009);
-    v.gain.exponentialRampToValueAtTime(.0001, t + d)
-    a.connect(v);
-    v.connect(ctx.destination);
-    a.start();
-    a.stop(t + d)
 }

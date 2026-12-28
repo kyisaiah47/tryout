@@ -1,98 +1,84 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync, readdirSync} from 'node:fs'
 import {makeSounds, cues} from './sounds.js'
+import {BANK} from './bank.js'
 import {LENGTH, robotDrop, trick} from './entrance-poses.js'
 import {makeEntrance} from './entrance.js'
 
-function param() {
-    const events = []
-    return {
-        events,
-        setValueAtTime: (v, t) => events.push([v, t]),
-        linearRampToValueAtTime: (v, t) => events.push([v, t]),
-        exponentialRampToValueAtTime(v, t) {
-            assert.ok(v > 0 && events.at(-1)[0] > 0)
-            events.push([v, t])
-        }
-    }
-}
-
 function context() {
-    const sources = []
-    function node() {
-        return {
-            connect(out) { this.out = out },
-            disconnect() { this.out = null }
-        }
-    }
-    function source() {
-        const src = {...node(), start(t) { this.begin = t }, stop(t) { this.end = t }}
-        sources.push(src)
-        return src
-    }
+    const sources = [], node = () => ({connect(out) { this.out = out }, disconnect() { this.out = null }})
     return {
-        sources, currentTime: 7, destination: {}, sampleRate: 48000,
-        createBuffer: (_, n) => {
-            const data = new Float32Array(n)
-            return {duration: n / 48000, getChannelData: () => data}
-        },
-        createGain: () => ({...node(), gain: param()}),
-        createBufferSource: source,
-        createOscillator() {
-            const src = source()
-            src.frequency = param()
+        sources, currentTime: 7, destination: {},
+        createGain: () => ({...node(), gain: {
+            events: [], value: 1,
+            setValueAtTime(v, t) { this.events.push([v, t]) },
+            linearRampToValueAtTime(v, t) { this.events.push([v, t]) }
+        }}),
+        createBufferSource() {
+            const src = {...node(), playbackRate: {value: 1}, stop(t) { this.end = t },
+                start(t, from, length) { Object.assign(this, {begin: t, from, length}) }}
+            sources.push(src)
             return src
         }
     }
 }
 
-test('short, tapered sounds with a combined peak near the booth tone', () => {
-    for (const name of ['robot', 'flip', 'level', 'hit', 'bat', 'mark', 'miss']) {
-        const ctx = context()
-        makeSounds(ctx).play(name, .25)
-        assert.equal(ctx.sources[0].begin, 7.25)
-        const envelopes = ctx.sources.map(src => {
-            const e = src.out.gain.events
-            assert.equal(src.out.out.out, ctx.destination)
-            assert.deepEqual(e[0], [0, src.begin])
-            assert.deepEqual(e.at(-1), [0, src.end])
-            assert.ok(src.end - 7.25 < (name === 'level' ? .7 : .8))
-            if (src.buffer) {
-                assert.ok(src.buffer.duration >= src.end - src.begin)
-                assert.ok(src.buffer.getChannelData(0).some(x => x !== 0))
-            }
-            for (let j = 1; j < e.length; j++) assert.ok(e[j][1] > e[j - 1][1])
-            return e
-        })
-        // Sum absolute amplitudes even if every layer happens to be in phase.
-        let peak = 0
-        for (let k = 0; k < 800; k++) {
-            const t = 7.25 + k / 1000
-            let total = 0
-            for (const [[, start], [amp, attack], [low, tail], [, end]] of envelopes) {
-                if (t < start || t >= end) continue
-                if (t < attack) total += amp * (t - start) / (attack - start)
-                else if (t < tail) total += amp * (low / amp) ** ((t - attack) / (tail - attack))
-                else total += low
-            }
-            peak = Math.max(peak, total)
-        }
-        assert.ok(peak > .06 && peak <= .076, name + ' peak ' + peak)
-    }
+test('every sound is a recording: nothing in the game makes a tone or noise', () => {
+    const files = readdirSync('.').filter(f => f.endsWith('.js') && !f.endsWith('.test.js'))
+    for (const f of files) assert.doesNotMatch(readFileSync(f, 'utf8'), /createOscillator|createBuffer\(|OscillatorNode|createPeriodicWave/, f)
 })
 
-test('skip gates active and queued sounds together and leaves replay alone', () => {
-    const ctx = context(), out = {}, sounds = makeSounds(ctx, out)
-    const pitch = []
-    for (let i = 0; i < 3; i++) {
-        const first = ctx.sources.length
-        sounds.play('robot', i * .25, i)
-        pitch.push(ctx.sources[first].frequency.events[0][0])
+test('every name the game plays is in the recording, and every recording is used', () => {
+    const code = readFileSync('main.js', 'utf8') + readFileSync('sounds.js', 'utf8')
+    const used = new Set([...code.matchAll(/\bsound\(([^)]*)\)/g)].flatMap(m => [...m[1].matchAll(/'(\w+)'/g)].map(x => x[1])))
+    for (const [, name] of code.matchAll(/cue\([^,()]+(?:\([^)]*\))?[^,]*, '(\w+)'/g)) used.add(name)
+    for (const name of ['bat', 'miss', 'mark']) used.add(name)
+    assert.deepEqual([...used].sort(), Object.keys(BANK).sort())
+})
+
+test('takes lie inside the file, do not overlap and stay quiet', () => {
+    const head = readFileSync('sounds.flac').subarray(8, 42)
+    const rate = head[10] << 12 | head[11] << 4 | head[12] >> 4, samples = (head[13] & 15) * 2 ** 32 + head.readUInt32BE(14)
+    let end = 0
+    for (const {takes, gain} of Object.values(BANK)) {
+        // The tape never goes above .7, so with this no single sound can peak above -6 dBFS.
+        assert.ok(gain > 0 && gain * .7 <= .5)
+        for (const [from, length] of takes) {
+            assert.ok(from >= end && length > .1 && length < 1.7)
+            end = from + length
+        }
     }
-    assert.equal(new Set(pitch).size, 3)
+    assert.ok(end < samples / rate)
+    assert.ok(readFileSync('sounds.flac').length < 500000)
+    for (const often of ['step', 'throw', 'windup', 'hit', 'hurt', 'volley', 'land']) assert.ok(BANK[often].takes.length > 1, often)
+})
+
+test('takes go round in turn, at the right moment and loudness', () => {
+    const ctx = context(), sounds = makeSounds(ctx, ctx.destination, 'tape')
+    for (let i = 0; i < 12; i++) sounds.now('step')
+    ctx.sources.forEach((src, i) => {
+        assert.equal(src.buffer, 'tape')
+        assert.equal(src.begin, 7)
+        assert.equal(src.out.gain.value, BANK.step.gain)
+        assert.equal(src.out.out, ctx.destination)
+        assert.deepEqual([src.from, src.length], BANK.step.takes[i % 4])
+        assert.ok(Math.abs(src.playbackRate.value - 1) < .031)
+        if (i) assert.notEqual(src.from, ctx.sources[i - 1].from)
+    })
+})
+
+test('skip gates active and queued sounds together and leaves the match and replay alone', () => {
+    const ctx = context(), out = {}, sounds = makeSounds(ctx, out, 'tape')
+    for (let i = 0; i < 3; i++) sounds.play('land', i * .25, i)
+    assert.deepEqual(ctx.sources.map(s => s.begin), [7, 7.25, 7.5])
+    assert.equal(new Set(ctx.sources.map(s => s.playbackRate.value)).size, 3)
+    sounds.now('throw')
+    const [match] = ctx.sources.splice(3)
     ctx.currentTime += .025
     sounds.stop()
     sounds.stop()
+    assert.equal(match.end, undefined)
     const gate = ctx.sources[0].out.out
     assert.equal(gate.out, out)
     assert.deepEqual(gate.gain.events[0], [1, ctx.currentTime])
@@ -104,7 +90,7 @@ test('skip gates active and queued sounds together and leaves replay alone', () 
         assert.equal(src.end, end)
     }
     const old = ctx.sources.slice()
-    sounds.play('robot')
+    sounds.play('land')
     for (const src of old) src.onended()
     assert.equal(gate.out, null)
     assert.equal(ctx.sources.at(-1).out.out.out, out)
@@ -131,9 +117,9 @@ test('cues follow contact frames, sign change and scene lengths', () => {
         assert.ok(still.every(c => c.at < scene.length))
     }
     check('welcome', '', [])
-    check('first', '', [...[0, 1, 2].map(i => ['robot',
+    check('first', '', [...[0, 1, 2].map(i => ['land',
         contact(t => !robotDrop('first', i, t, true).y, LENGTH.first), i]), ['flip', 1.6]])
-    check('again', '', [['robot', contact(t => !robotDrop('again', 0, t, true).y, LENGTH.again)]])
+    check('again', '', [['land', contact(t => !robotDrop('again', 0, t, true).y, LENGTH.again)]])
     check('home', '', [])
     check('demo', '', [])
     check('level', 'beat', [['level', 0], ['hit', contact(t => trick('beat', t).flash, LENGTH.level)],

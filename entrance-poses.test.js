@@ -1,10 +1,10 @@
 import {pads, settings} from './rules.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {LENGTH, GLIDE, REST, TITLE, TITLE_SIGN, LEAVE, blend, jog, leave, camera, robotDrop, trick} from './entrance-poses.js'
+import {LENGTH, GLIDE, REST, TITLE, TITLE_SIGN, LEAVE, blend, jog, leave, vault, BEHIND, camera, robotDrop, trick} from './entrance-poses.js'
 
 const home = {k: 0, x: 0, y: 7.4, z: 15.1, lx: 0, ly: 2.7, lz: -1.7}
-const standing = {y: 0, squash: 1}
+const standing = {y: 0, back: 0, squash: 1}
 const idle = {throwAge: 99, disc: false, dx: 0, dy: 0, dz: 0, paddle: 0, bat: 0, flash: 0, mark: null, run: null}
 
 // Speeds in units per second. Copy only in tests, since each result is borrowed.
@@ -32,7 +32,7 @@ for (const [kind, end] of Object.entries(LENGTH)) {
         // A replay starts with one robot. The others only come later in the match.
         for (const i of kind === 'again' ? [0] : [0, 1, 2]) {
             for (const stays of [true, false]) {
-                check(t => robotDrop(kind, i, t, stays), end, {...standing, show: stays}, {y: 35, squash: 4.2})
+                check(t => robotDrop(kind, i, t, stays), end, {...standing, show: stays}, {y: 36, back: 1.5, squash: 4.2})
             }
         }
     })
@@ -109,9 +109,9 @@ test('the player runs home from where the last match ended, and old robots are g
     for (let f = 1; f <= 60; f++) { const now = jog(from, to, f / 60); assert.ok(Math.hypot(now.x - last.x, now.z - last.z) < .3); last = {...now} }
     assert.deepEqual([last.x, last.z, last.moving], [0, 4, false])
     assert.equal(jog({x: .2, z: 4}, to, .5).moving, false)
-    assert.equal(leave(0, false), 0)
-    assert.ok(leave(LEAVE, false) > 12 && leave(LEAVE, true) < -8)
-    for (const kind of ['first', 'demo', 'again']) assert.ok(robotDrop(kind, 0, LEAVE, true).y > 5)
+    assert.deepEqual({...leave(0, false)}, {y: 0, back: 0, tuck: 1})
+    assert.ok(leave(LEAVE, false).y < -5 && leave(LEAVE, false).back === 1 && leave(LEAVE, true).y < -8)
+    for (const kind of ['first', 'demo', 'again']) assert.ok(robotDrop(kind, 0, LEAVE, true).back > .5)
 })
 
 test('two equal throws, one hit and one guarded deflection', () => {
@@ -198,4 +198,16 @@ test('route camera keeps feet and target inside the 48 degree level view', () =>
         if (mark) inside(pads[mark.pad].x + 2.6, pads[mark.pad].z + 2.6)
     }
     assert.deepEqual(camera('level', LENGTH.level, 'route'), home)
+})
+
+test('robots cross the wall, not the sign: over the parapet, always under the lower edge of the board', () => {
+    // From the low title camera and from the match camera. The Spotter is 4.4 high as drawn, the parapet 1.4.
+    // The sign and the camera move while the robots land, so there is room to spare.
+    for (const cam of [REST, TITLE]) for (let u = 0; u <= 1; u += .01) for (const home of [-9, -10, -12]) {
+        const {y, back, tuck} = vault(u), z = home + (BEHIND - home) * back
+        if (Math.abs(z + 14) < .3) assert.ok(y > 1, u + ' ' + y)
+        const sign = cam === TITLE ? TITLE_SIGN.y - 1.95 * TITLE_SIGN.s : 7.25
+        assert.ok((y + .6 + 4.4 * tuck - cam.y) / (cam.z - z) < (sign - cam.y) / (cam.z + 17.2), cam.y + ' ' + u)
+    }
+    assert.ok(vault(1).y < -5)
 })

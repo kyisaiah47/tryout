@@ -1,3 +1,5 @@
+import {BANK} from './bank.js'
+
 // The still scenes have no drops, flips or collisions.
 export function cues(kind, name, calm) {
     const list = []
@@ -5,10 +7,10 @@ export function cues(kind, name, calm) {
     if (kind === 'level') cue(0, 'level')
     if (calm) return list
     if (kind === 'first') {
-        for (let i = 0; i < 3; i++) cue(1 + i * .25, 'robot', i)
+        for (let i = 0; i < 3; i++) cue(1 + i * .25, 'land', i)
         cue(1.6, 'flip')
     }
-    if (kind === 'again') cue(.85, 'robot')
+    if (kind === 'again') cue(.85, 'land')
     if (kind === 'level' && name === 'beat') {
         cue(.55, 'hit')
         cue(1.35, 'bat')
@@ -20,13 +22,36 @@ export function cues(kind, name, calm) {
     return list
 }
 
-export function makeSounds(ctx, out = ctx.destination) {
-    const noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * .24), ctx.sampleRate)
-    const samples = noise.getChannelData(0)
-    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+// All sounds are recordings made with Codex Sound, in one file. bank.js says where each take starts, how long it is and how loud to play it.
+// Sounds that come often have two to four takes. They go round in turn with a small change of pitch, so none is heard twice in a row.
+const DRIFT = [1, .97, 1.03, .985, 1.015]
 
-    // A separate gate leaves all attack and decay ramps intact on skip.
+export async function loadSounds(ctx, url = 'sounds.flac') {
+    const answer = await fetch(url)
+    if (!answer.ok) throw new Error('No sounds: ' + answer.status)
+    return ctx.decodeAudioData(await answer.arrayBuffer())
+}
+
+/** `recording` is the loaded sound file. `play` belongs to a scene and ends with `stop`. `now` belongs to the match and always plays out. */
+export function makeSounds(ctx, out, recording) {
+    const turn = {}
     let bus
+
+    function voice(name, to, delay, pitch) {
+        const {takes, gain} = BANK[name], n = turn[name] = (turn[name] ?? -1) + 1
+        const [from, length] = takes[n % takes.length]
+        const rate = pitch * (takes.length > 1 ? DRIFT[n % DRIFT.length] : 1)
+        const src = ctx.createBufferSource(), v = ctx.createGain()
+        src.buffer = recording
+        src.playbackRate.value = rate
+        v.gain.value = gain
+        src.connect(v)
+        v.connect(to)
+        src.start(ctx.currentTime + Math.max(0, delay), from, length)
+        return src
+    }
+
+    // One gate for the whole scene, so a skip fades every sound out together.
     function stop() {
         if (!bus) return
         const now = ctx.currentTime, end = now + .018
@@ -37,76 +62,19 @@ export function makeSounds(ctx, out = ctx.destination) {
     }
 
     function play(name, delay = 0, i = 0) {
-        const start = ctx.currentTime + Math.max(0, delay)
-        function voice(offset, duration, peak, hz, to = hz, type = 'sine') {
-            if (!bus) {
-                bus = {node: ctx.createGain(), sources: new Set()}
-                bus.node.connect(out)
-            }
-            const mix = bus, t = start + offset, end = t + duration
-            const src = hz ? ctx.createOscillator() : ctx.createBufferSource()
-            if (hz) {
-                src.type = type
-                src.frequency.setValueAtTime(hz, t)
-                src.frequency.exponentialRampToValueAtTime(to, end)
-            } else src.buffer = noise
-            const v = ctx.createGain()
-            v.gain.setValueAtTime(0, t)
-            v.gain.linearRampToValueAtTime(peak, t + .005)
-            v.gain.exponentialRampToValueAtTime(.0001, end - .003)
-            v.gain.linearRampToValueAtTime(0, end)
-            src.connect(v)
-            v.connect(mix.node)
-            mix.sources.add(src)
-            src.onended = () => {
-                mix.sources.delete(src)
-                if (!mix.sources.size) {
-                    mix.node.disconnect()
-                    if (mix === bus) bus = null
-                }
-            }
-            src.start(t)
-            src.stop(end)
+        if (!bus) {
+            bus = {node: ctx.createGain(), sources: new Set()}
+            bus.node.connect(out)
         }
-        switch (name) {
-            case 'robot': {
-                const pitch = 1 + i * .067
-                voice(0, .24, .045, 212 * pitch, 78 * pitch)
-                voice(0, .17, .016, 937 * pitch)
-                voice(0, .087, .014)
-                voice(.092, .12, .031, 1520 * pitch, 820 * pitch, 'triangle')
-                break
-            }
-            case 'flip':
-                for (const at of [0, .083]) {
-                    voice(at, .08, .052, at ? 665 : 860, 340, 'triangle')
-                    voice(at, .055, .022)
-                }
-                break
-            case 'level':
-                voice(0, .19, .071, 523)
-                voice(.135, .19, .071, 659)
-                voice(.27, .37, .071, 784)
-                break
-            case 'hit':
-                voice(0, .18, .052, 540, 1220)
-                voice(0, .09, .022)
-                break
-            case 'bat':
-                voice(0, .19, .055, 405, 189)
-                voice(0, .09, .019, 1170, 710)
-                break
-            case 'mark':
-                voice(0, .125, .071, 740, 690, 'triangle')
-                voice(.155, .125, .071, 740, 690, 'triangle')
-                break
-            case 'miss':
-                voice(0, .22, .043, 226, 64, 'triangle')
-                voice(0, .21, .032)
-                voice(.125, .14, .032, 385, 205)
-                voice(.254, .12, .018, 290, 147)
-                break
+        const mix = bus, src = voice(name, mix.node, delay, 1 + i * .067)
+        mix.sources.add(src)
+        src.onended = () => {
+            mix.sources.delete(src)
+            if (mix.sources.size) return
+            mix.node.disconnect()
+            if (mix === bus) bus = null
         }
     }
-    return {play, stop}
+
+    return {play, stop, now: name => { voice(name, out, 0, 1) }}
 }

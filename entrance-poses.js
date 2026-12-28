@@ -34,9 +34,30 @@ export function jog(from, to, f) {
     return trip
 }
 
-/** Robots of the old match fly off, one knocked over the edge keeps falling. */
+/** Robots come and go over the back wall, never through the sky, so they never cross the sign.
+ * 0 stands on the court, 1 is out of sight behind the wall. In the air they tuck in, because the tall Spotter
+ * would still reach the lower edge of the board. */
+export const BEHIND = -17.6
+const hop = {y: 0, back: 0, tuck: 1}
+export function vault(u) {
+    u = unit(u)
+    hop.y = 12.5 * u - 17.6 * u * u
+    hop.back = u
+    hop.tuck = 1 - .22 * ease(u / .25)
+    return hop
+}
+
+/** Robots of the old match leave over the wall. One knocked over the edge keeps falling. */
 export const LEAVE = .45
-export const leave = (age, falling) => (falling ? -9 : 13) * unit(age / LEAVE) ** 2
+export function leave(age, falling) {
+    vault(age / LEAVE)
+    if (falling) {
+        hop.y = -9 * unit(age / LEAVE) ** 2
+        hop.back = 0
+        hop.tuck = 1
+    }
+    return hop
+}
 
 // Each sampler owns its scratch pose. Consume it before sampling again.
 const shot = {k: 0, x: 0, y: 7.4, z: 15.1, lx: 0, ly: 2.7, lz: -1.7}
@@ -61,10 +82,10 @@ export function camera(kind, age, name) {
 
 // When the first robot of a scene touches the roof. The others follow a quarter of a second apart.
 const LAND = {first: 1, demo: 1, again: .85}
-const robot = {y: 0, squash: 1, show: false}
+const robot = {y: 0, back: 0, squash: 1, show: false}
 
 export function robotDrop(kind, i, age, stays) {
-    robot.y = 0
+    robot.y = robot.back = 0
     robot.squash = 1
     robot.show = stays
     if (!LAND[kind] || age >= LENGTH[kind]) return robot
@@ -73,8 +94,10 @@ export function robotDrop(kind, i, age, stays) {
     // Only a first visitor meets the whole team before the match.
     robot.show = t >= -.7 && (stays || kind === 'first' && age < 2.22)
     const bounce = unit((t - .07) / .26)
-    robot.y = 12 * (1 - unit(1 + t / .7) ** 2) + 4 * .38 * bounce * (1 - bounce)
-    robot.squash -= .19 * ease(t / .07) * (1 - ease((t - .07) / .14))
+    const over = vault(-t / .7)
+    robot.back = over.back
+    robot.y = over.y + 4 * .38 * bounce * (1 - bounce)
+    robot.squash = over.tuck - .19 * ease(t / .07) * (1 - ease((t - .07) / .14))
     // Return the hidden mesh to its anchor before handing back to play.
     if (!stays && kind === 'first') robot.y -= 5 * ease((age - 1.84) / .38) * (1 - ease((age - 2.22) / .37))
     return robot

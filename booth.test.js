@@ -62,7 +62,15 @@ const lost = (o = {}, d = {}) => {
 }
 test('the losing card names the biggest cause of this match and one next try', () => {
     assert.equal(loss({won: true}), null)
-    assert.deepEqual(loss(lost({}, {throws: 60, hits: 40, times: 5, why: {run: 5}})), {cause: 'throws', why: 'Their throws drained your core.', next: 'Next time, hit them before they throw.'})
+    assert.deepEqual(loss(lost({}, {throws: 60, hits: 40, times: 5, why: {run: 5}})), {cause: 'throws', why: 'Robots kept throwing, and that drained your core.', next: 'Next time, click right on the robots.'})
+    // The tip fits the numbers printed beside it: nobody with perfect aim is told to aim.
+    const slow = o => loss(lost(o, {throws: 90, hits: 10})).next
+    assert.equal(slow({shots: 20, hits: 20, delays: [2, 2.4, 3]}), 'Next time, throw as soon as they appear.')
+    assert.equal(slow({shots: 20, hits: 20, delays: [.7, .8]}), 'Next time, stop them: throw more in round 2.')
+    // That tip brings its own number: the throws of round 2, in place of a perfect aim.
+    assert.deepEqual(loss(lost({shots: 20, hits: 20, delays: [.7], coach: {held: 8}}, {throws: 90, hits: 10})).stat, ['8', 'throws in|round 2'])
+    assert.equal(loss(lost({shots: 20, hits: 8, coach: {held: 8}}, {throws: 90, hits: 10})).stat, undefined)
+    assert.equal(slow({shots: 20, hits: 8, delays: [.7, .8]}), 'Next time, click right on the robots.')
     assert.equal(loss(lost({}, {late: 60, throws: 30, hits: 10})).why, 'Your core started at 40%.')
     const g = lost({core: 20})
     g.bots.forEach((b, i) => b.hp = i ? 0 : 50)
@@ -82,16 +90,17 @@ test('what drained the core adds up in real matches, and every loss gets a true 
     for (const level of [1, 2, 3]) for (const pace of [1.1, 2.4, 5]) for (let seed = 1; seed <= 10; seed++) {
         const g = start()
         init(g, seed, true, {level, memory: {gaps: Array(8).fill(1.1), runs: [3, 9, 3, 9, 3, 9, 3, 9]}})
-        let shot = .5, run = 3
+        let shot = .5, run = 3, mine = 0
         while (!g.done) {
             coach(g)
             if (g.t > run && !g.move) { move(g, escape(g)); run = g.t + 3 }
             const b = g.bots.find(b => b.dead <= g.t && !guarded(g, b))
-            if (b && g.t > shot && !g.move) { fire(g, b.x, b.z); shot = g.t + pace }
+            if (b && g.t > shot && !g.move) { const n = g.shots; fire(g, b.x, b.z); if (g.stage === 1) mine += g.shots - n; shot = g.t + pace }
             tick(g, 1 / 60)
         }
         const card = loss(g), d = g.drained
         if (g.won) { assert.equal(card, null); continue }
+        assert.ok(Math.abs(g.coach.held - mine) <= 1, g.coach.held + ' throws counted, ' + mine + ' made')
         seen[card.cause] = 1 + (seen[card.cause] || 0)
         assert.doesNotMatch(card.why, /undefined|NaN|\b[01] times/)
         assert.doesNotMatch(card.next, /undefined/)

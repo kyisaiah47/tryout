@@ -1,6 +1,6 @@
 # TRYOUT
 
-[MIT license](LICENSE) • Mouse-only disc sport. [Play TRYOUT](https://kyisaiah47.dev/hackathons/tryout/) • [Spectator screen](https://kyisaiah47.dev/hackathons/tryout/?board) • [88-second film](https://youtu.be/ksWOh4nLU8I)
+[MIT license](LICENSE) • Mouse-only disc sport. [Play TRYOUT](https://kyisaiah47.dev/hackathons/tryout/) • [Spectator screen](https://kyisaiah47.dev/hackathons/tryout/?board) • [92-second film](https://youtu.be/fTNo5x25nV0)
 
 ## Run a booth
 
@@ -34,6 +34,9 @@ Run npm test for the controller and match checks, node trajectories.js --save to
 Left gives 35% faster throws. The middle path gets close to the core. Right earns 24 extra points per hit. A flank catches stationary players even if they duck.
 
 The robots learn which lane you throw from. After a few throws from one lane they turn to it, the lane goes red and a big eye opens on its floor. Throw from that lane and a robot may knock the disc away: "They knew!". Throw from another lane and it scores extra: "Fooled!". So the way to win is to show a habit, then break it.
+
+## Sound
+Every sound in the game is a recording made with Codex Sound, OpenAI's AI sound tool. They sit in one file, `sounds.flac`. The code only plays, mixes and pitches them. The game has no music. The film's music comes from Codex Sound too, and its voice is Kokoro, a synthetic voice.
 
 ## Behind the match
 

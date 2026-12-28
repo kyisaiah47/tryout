@@ -15,7 +15,7 @@ One staff member, who sets it up in the morning. After that the job is to hand o
 | Time per player | Longest possible match 2 min 15 s | A scripted match and the return to the start screen took about two minutes ([log](evidence/offline-booth.txt)) |
 | Line | About 30 players an hour at the measured pace, about 24 if every match runs to the limit. Changing players adds to this | Calculated from the times above |
 | Waiting, with 5 people ahead | About 10 to 12 minutes | Calculated |
-| Reset | None by hand. The end card leaves after 12 seconds, or the next player taps New player | 90 clean resets in a row, slowest 18.8 ms |
+| Reset | None by hand. The end card leaves after 12 seconds, or the next player taps New player | 90 clean resets in a row, slowest 19 ms |
 | No Wi-Fi | Everything is in one folder, under 1 MB | Full match with all outside requests blocked: none were attempted |
 | Learning it | Three instructions, one at a time, in play | AI reviewers of stills and short clips only, [twenty-five rounds](LOOK.md) |
 | The crowd | Second window with the live match, today's best scores and a replay of the best throw | Two windows on one computer |

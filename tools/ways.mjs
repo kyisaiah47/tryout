@@ -75,7 +75,9 @@ if (want('play')) {
     say('the title has no robots and no match', s.title && !s.shown.some(b => b.show) && s.t === 0)
     const seen = await film('play', g, () => g.press('play'), 200); s = await g.see()
     say('the match waits for the first throw', !s.idle && !s.started && !s.scene && s.t < .01)
-    say('the robots come in from above', seen.find(x => x.shown.some(b => b.show))?.shown.filter(b => b.show).every(b => b.y > 4) || !!still)
+    // They come over the back wall (z -14), so that none crosses the sign: each one is first seen behind it and below its top.
+    const first = [0, 1, 2].map(i => seen.map(x => x.shown[i]).find(b => b?.show)).filter(Boolean)
+    say('the robots come in over the back wall, from out of sight', !!still || first.length === 3 && first.every(b => b.z < -16 && b.y < 0), first.map(b => `z ${b.z.toFixed(1)} y ${b.y.toFixed(1)}`).join(', '))
 }
 if (want('skip')) {
     const g = await open(); await g.step(180)

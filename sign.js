@@ -106,7 +106,7 @@ export function makeSign({T, group, mesh, soft}) {
     }
 
     /** The aim of the round as a picture: hits on the core, its power, or the robots still standing. */
-    function goal({open, hits, power, blink, hp, kinds, red, run}, x, ink) {
+    function goal({open, hits, power, blink, hp, kinds, red, run, core}, x, ink) {
         c.lineWidth = 12
         c.strokeStyle = NAVY
         const title = (text, color = ink) => {
@@ -125,7 +125,7 @@ export function makeSign({T, group, mesh, soft}) {
             const up = hp.filter(Boolean).length
             title(red ? 'Leave the red lane!' : run ? 'Too close! Run to the circle' : up > 1 ? 'They watch the red lane. Throw from here!' : 'It watches the red lane. Throw from here!', red || run ? RED : ink)
             hp.forEach((n, i) => {
-                const left = x + (i - 1) * 420 - 150
+                const left = x + i * 312 - 735
                 c.globalAlpha = n ? 1 : .22
                 roundRect(c, left, 160, 120, 120, 34);
                 // The same colour as the robot it stands for.
@@ -136,12 +136,25 @@ export function makeSign({T, group, mesh, soft}) {
                 c.fillStyle = NAVY;
                 c.fill()
                 for (let k = 0; k < 4; k++) {
-                    roundRect(c, left + 142 + k * 42, 178, 30, 84, 10);
+                    roundRect(c, left + 136 + k * 34, 178, 25, 84, 9);
                     c.fillStyle = k < n ? DEEP : '#12274130';
                     c.fill()
                 }
                 c.globalAlpha = 1
             })
+            // What is at stake: the match is lost with the core, so its power stays in view.
+            roundRect(c, x + 250, 160, 485, 64, 26);
+            c.fillStyle = '#12274122';
+            c.fill()
+            if (core) {
+                roundRect(c, x + 250, 160, Math.max(56, 4.85 * core), 64, 26);
+                c.fillStyle = core < 50 ? RED : GOLD;
+                c.fill()
+            }
+            roundRect(c, x + 250, 160, 485, 64, 26);
+            c.stroke()
+            c.font = font(62);
+            write(core ? 'Core dark = you lose' : 'Core lost', x + 492, 296, core >= 50 ? ink : RED)
         } else if (power !== undefined) {
             title('Core power', blink ? RED : ink)
             roundRect(c, x - 470, 160, 940, 110, 40);
@@ -329,8 +342,8 @@ export function makeWords({T, s}) {
         w.born = t;
         w.text = text;
         w.loud = tone === 'big' || tone === 'bad';
-        w.life = tone === 'note' ? 1.9 : tone === 'drain' || w.loud ? 1.35 : .95;
-        w.size = tone === 'big' ? 1.25 : 1
+        w.life = tone === 'note' ? 1.9 : tone === 'drain' ? 1.6 : w.loud ? 1.35 : .95;
+        w.size = tone === 'drain' ? 2.1 : tone === 'big' ? 1.25 : 1
     }
 
     function drift(w, t, camera, calm) {
@@ -358,6 +371,47 @@ export function makeWords({T, s}) {
 }
 
 const icons = {
+    // A cup for a win, a cracked core and an empty clock for a loss.
+    won: c => {
+        c.beginPath();
+        c.moveTo(-40, -58);
+        c.lineTo(40, -58);
+        c.quadraticCurveTo(40, 14, 0, 18);
+        c.quadraticCurveTo(-40, 14, -40, -58);
+        c.fill();
+        for (const j of [-1, 1]) {
+            c.beginPath();
+            c.arc(j * 44, -30, 20, 0, 7);
+            c.stroke()
+        }
+        c.beginPath();
+        c.moveTo(0, 18);
+        c.lineTo(0, 52);
+        c.moveTo(-34, 60);
+        c.lineTo(34, 60);
+        c.stroke()
+    },
+    core: c => {
+        c.beginPath();
+        c.arc(0, 0, 66, 0, 7);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(10, -66);
+        c.lineTo(-16, -20);
+        c.lineTo(18, 10);
+        c.lineTo(-8, 64);
+        c.stroke()
+    },
+    time: c => {
+        c.beginPath();
+        c.arc(0, 0, 66, 0, 7);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(0, -36);
+        c.lineTo(0, 0);
+        c.lineTo(26, 16);
+        c.stroke()
+    },
     Playmaker: c => {
         // The robots' eye, crossed out.
         c.beginPath();
@@ -418,8 +472,9 @@ export function makePennant({T, group, mesh}) {
         mesh(root, new T.CylinderGeometry(.03, .03, 9, 6), 0xfff5db, j * (w / 2 - .5), 4.5, 0)
     }
 
-    function paint({role, lead, why, next, score, stats, note}) {
-        const text = write(c)
+    /** @param outcome 'won', 'lost' or '' when nobody threw. A win is gold, a loss is dark, so they differ before a word is read. */
+    function paint({outcome, title, icon, role, lead, why, next, score, stats, note}) {
+        const text = write(c), lost = outcome === 'lost', won = outcome === 'won', top = lost ? 556 : 470
         c.clearRect(0, 0, W, H)
         c.beginPath();
         c.moveTo(0, 0);
@@ -430,17 +485,17 @@ export function makePennant({T, group, mesh}) {
         c.closePath()
         c.save();
         c.clip();
-        c.fillStyle = CREAM;
+        c.fillStyle = lost ? '#d5dae0' : CREAM;
         c.fillRect(0, 0, W, H);
-        c.fillStyle = RED;
-        c.fillRect(0, 0, W, 470)
+        c.fillStyle = lost ? NAVY : won ? GOLD : RED;
+        c.fillRect(0, 0, W, top)
         // Stitching and one team stripe.
-        c.fillStyle = GOLD;
-        c.fillRect(0, 470, W, 26);
+        c.fillStyle = lost || won ? RED : GOLD;
+        c.fillRect(0, top, W, 26);
         c.restore()
         c.setLineDash([22, 16]);
         c.lineWidth = 6;
-        c.strokeStyle = '#12274140';
+        c.strokeStyle = lost ? '#8795a680' : '#12274140';
         c.beginPath();
         c.moveTo(26, 0);
         c.lineTo(26, H - 148);
@@ -450,29 +505,39 @@ export function makePennant({T, group, mesh}) {
         c.stroke();
         c.setLineDash([])
         c.save();
-        c.translate(1310, 150);
+        c.translate(1310, 160);
         c.beginPath();
         c.arc(0, 0, 112, 0, 7);
-        c.fillStyle = GOLD;
+        c.fillStyle = lost ? '#8795a6' : won ? CREAM : GOLD;
         c.fill();
         c.lineWidth = 16;
         c.lineCap = c.lineJoin = 'round';
         c.strokeStyle = c.fillStyle = NAVY;
-        icons[role]?.(c);
+        icons[icon]?.(c);
         c.restore()
-        text(lead, 70, 80, next ? 108 : 130, '#ffe08a', 'left', 1060)
-        // After a loss the reason and the next try get the room.
-        text(role, next ? 160 : 230, 74, next ? 248 : 350, CREAM, 'left', 1060)
-        text(why, next ? 66 : 62, 80, next ? 342 : 435, CREAM, 'left', 1330)
-        if (next) text(next, 84, 80, 436, '#ffe08a', 'left', 1330)
-        text(String(score), 220, 80, 710, NAVY, 'left', 640);
-        text('points', 72, 84, 790, DEEP)
+        if (lost) {
+            // The result first, then the cause, then the one thing to try. Everything else is small, and clear of the name tag.
+            text(title, 262, 78, 256, '#ff7a5c', 'left', 1080)
+            text(why, 86, 80, 378, CREAM, 'left', 1330)
+            text(next, 100, 80, 498, GOLD, 'left', 1330)
+            text(String(score), 124, 80, 708, NAVY, 'left', 380);
+            const wide = c.measureText(String(score)).width
+            text('points', 56, 80 + wide + 24, 708, '#3d5068')
+            text(role, 56, 80, 778, '#3d5068', 'left', 560)
+        } else {
+            const ink = won ? NAVY : CREAM
+            text(title, 250, 74, 240, ink, 'left', 1060)
+            text(lead, 92, 80, 346, won ? '#a3200f' : '#ffe08a', 'left', 1330)
+            text(why, 66, 80, 430, ink, 'left', 1330)
+            text(String(score), 220, 80, 710, NAVY, 'left', 640);
+            text('points', 72, 84, 790, DEEP)
+        }
         stats.forEach(([value, label], i) => {
-            const x = 760 + i % 2 * 360, y = 592 + Math.floor(i / 2) * 212
-            text(value, 104, x, y, NAVY, 'left', 330);
-            label.split('|').forEach((line, n) => text(line, 60, x, y + 58 + n * 54, DEEP, 'left', 340))
+            const x = 760 + i % 2 * 360, y = (lost ? 690 : 592) + Math.floor(i / 2) * (lost ? 178 : 212)
+            text(value, lost ? 80 : 104, x, y, NAVY, 'left', 330);
+            label.split('|').forEach((line, n) => text(line, lost ? 48 : 60, x, y + (lost ? 48 : 58) + n * (lost ? 44 : 54), lost ? '#3d5068' : DEEP, 'left', 340))
         })
-        text(note, 52, W / 2 + 200, 1022, '#4a5e7b', 'center', 1150)
+        text(note, lost ? 46 : 52, W / 2 + 200, lost ? 1036 : 1022, '#4a5e7b', 'center', 1150)
         map.needsUpdate = true
     }
 
